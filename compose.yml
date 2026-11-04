@@ -1,0 +1,257 @@
+name: threet-coffee
+
+x-app: &app
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 30s
+  healthcheck:
+    test: ["CMD-SHELL", "curl --fail --silent http://localhost:$${SERVER_PORT}/actuator/health/readiness > /dev/null || exit 1"]
+    interval: 10s
+    timeout: 5s
+    start_period: 90s
+    retries: 12
+
+x-mysql: &mysql
+  image: mysql:8.4
+  restart: unless-stopped
+  healthcheck:
+    # An authenticated query proves the application's own database and user are ready.
+    test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=TCP -h 127.0.0.1 -u$$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1' > /dev/null 2>&1"]
+    interval: 10s
+    timeout: 5s
+    start_period: 60s
+    retries: 15
+
+services:
+  api-gateway:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./infra/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      chatbot-service:
+        condition: service_healthy
+    networks: [app-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  identity-service:
+    <<: *app
+    networks: [app-net, identity-net]
+    build:
+      context: .
+      args:
+        SERVICE: identity-service
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:mysql://identity-db:3306/coffee_identity?connectionTimeZone=UTC
+      DB_USERNAME: identity_app
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}
+    depends_on:
+      identity-db:
+        condition: service_healthy
+
+  identity-db:
+    <<: *mysql
+    networks: [identity-net]
+    environment:
+      MYSQL_DATABASE: coffee_identity
+      MYSQL_USER: identity_app
+      MYSQL_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${IDENTITY_DB_ROOT_PASSWORD:?Set IDENTITY_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - identity-data:/var/lib/mysql
+
+  catalog-service:
+    <<: *app
+    networks: [app-net, catalog-net]
+    build:
+      context: .
+      args:
+        SERVICE: catalog-service
+    environment:
+      SERVER_PORT: 8082
+      DB_URL: jdbc:mysql://catalog-db:3306/coffee_catalog?connectionTimeZone=UTC
+      DB_USERNAME: catalog_app
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+
+  catalog-db:
+    <<: *mysql
+    networks: [catalog-net]
+    environment:
+      MYSQL_DATABASE: coffee_catalog
+      MYSQL_USER: catalog_app
+      MYSQL_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${CATALOG_DB_ROOT_PASSWORD:?Set CATALOG_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - catalog-data:/var/lib/mysql
+
+  cart-service:
+    <<: *app
+    networks: [app-net, cart-net]
+    build:
+      context: .
+      args:
+        SERVICE: cart-service
+    environment:
+      SERVER_PORT: 8083
+      DB_URL: jdbc:mysql://cart-db:3306/coffee_cart?connectionTimeZone=UTC
+      DB_USERNAME: cart_app
+      DB_PASSWORD: ${CART_DB_PASSWORD:?Set CART_DB_PASSWORD in .env}
+    depends_on:
+      cart-db:
+        condition: service_healthy
+
+  cart-db:
+    <<: *mysql
+    networks: [cart-net]
+    environment:
+      MYSQL_DATABASE: coffee_cart
+      MYSQL_USER: cart_app
+      MYSQL_PASSWORD: ${CART_DB_PASSWORD:?Set CART_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${CART_DB_ROOT_PASSWORD:?Set CART_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - cart-data:/var/lib/mysql
+
+  order-service:
+    <<: *app
+    networks: [app-net, order-net]
+    build:
+      context: .
+      args:
+        SERVICE: order-service
+    environment:
+      SERVER_PORT: 8084
+      DB_URL: jdbc:mysql://order-db:3306/coffee_order?connectionTimeZone=UTC
+      DB_USERNAME: order_app
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?Set ORDER_DB_PASSWORD in .env}
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      CART_SERVICE_URL: http://cart-service:8083
+      PAYMENT_SERVICE_URL: http://payment-service:8085
+    depends_on:
+      order-db:
+        condition: service_healthy
+
+  order-db:
+    <<: *mysql
+    networks: [order-net]
+    environment:
+      MYSQL_DATABASE: coffee_order
+      MYSQL_USER: order_app
+      MYSQL_PASSWORD: ${ORDER_DB_PASSWORD:?Set ORDER_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${ORDER_DB_ROOT_PASSWORD:?Set ORDER_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - order-data:/var/lib/mysql
+
+  payment-service:
+    <<: *app
+    networks: [app-net, payment-net]
+    build:
+      context: .
+      args:
+        SERVICE: payment-service
+    environment:
+      SERVER_PORT: 8085
+      DB_URL: jdbc:mysql://payment-db:3306/coffee_payment?connectionTimeZone=UTC
+      DB_USERNAME: payment_app
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      ORDER_SERVICE_URL: http://order-service:8084
+    depends_on:
+      payment-db:
+        condition: service_healthy
+
+  payment-db:
+    <<: *mysql
+    networks: [payment-net]
+    environment:
+      MYSQL_DATABASE: coffee_payment
+      MYSQL_USER: payment_app
+      MYSQL_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${PAYMENT_DB_ROOT_PASSWORD:?Set PAYMENT_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - payment-data:/var/lib/mysql
+
+  chatbot-service:
+    <<: *app
+    networks: [app-net, chatbot-net, rag-net]
+    build:
+      context: .
+      args:
+        SERVICE: chatbot-service
+    environment:
+      SERVER_PORT: 8086
+      DB_URL: jdbc:mysql://chatbot-db:3306/coffee_chatbot?connectionTimeZone=UTC
+      DB_USERNAME: chatbot_app
+      DB_PASSWORD: ${CHATBOT_DB_PASSWORD:?Set CHATBOT_DB_PASSWORD in .env}
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      QDRANT_URL: http://qdrant:6333
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-}
+    depends_on:
+      chatbot-db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  chatbot-db:
+    <<: *mysql
+    networks: [chatbot-net]
+    environment:
+      MYSQL_DATABASE: coffee_chatbot
+      MYSQL_USER: chatbot_app
+      MYSQL_PASSWORD: ${CHATBOT_DB_PASSWORD:?Set CHATBOT_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${CHATBOT_DB_ROOT_PASSWORD:?Set CHATBOT_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - chatbot-data:/var/lib/mysql
+
+  qdrant:
+    networks: [rag-net]
+    image: qdrant/qdrant:v1.15.5
+    restart: unless-stopped
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+volumes:
+  identity-data:
+  catalog-data:
+  cart-data:
+  order-data:
+  payment-data:
+  chatbot-data:
+  qdrant-data:
+
+networks:
+  app-net:
+  identity-net:
+    internal: true
+  catalog-net:
+    internal: true
+  cart-net:
+    internal: true
+  order-net:
+    internal: true
+  payment-net:
+    internal: true
+  chatbot-net:
+    internal: true
+  rag-net:
+    internal: true

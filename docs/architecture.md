@@ -1,0 +1,59 @@
+﻿# Ranh giới microservice
+
+## Sơ đồ
+
+```mermaid
+flowchart LR
+    Web[Website sẽ triển khai] --> Gateway[Nginx :8080]
+    Gateway --> Identity[Identity :8081]
+    Gateway --> Catalog[Catalog :8082]
+    Gateway --> Cart[Cart :8083]
+    Gateway --> Order[Order :8084]
+    Gateway --> Payment[Payment :8085]
+    Gateway --> Chatbot[Chatbot :8086]
+    Identity --> IDB[(Identity MySQL)]
+    Catalog --> CDB[(Catalog MySQL)]
+    Cart --> CaDB[(Cart MySQL)]
+    Order --> ODB[(Order MySQL)]
+    Payment --> PDB[(Payment MySQL)]
+    Chatbot --> ChDB[(Chatbot MySQL)]
+    Chatbot -. RAG sẽ triển khai .-> Qdrant[(Qdrant)]
+    Chatbot -. sẽ triển khai .-> Gemini[Google Gemini]
+    Chatbot -. tool HTTP sẽ triển khai .-> Catalog
+    Order -. HTTP sẽ triển khai .-> Catalog
+    Order -. HTTP sẽ triển khai .-> Cart
+    Order -. HTTP sẽ triển khai .-> Payment
+```
+
+Nét đứt là tích hợp dự kiến, chưa có client thực thi. Website chưa được tạo. Kết nối DB và gateway đã được cấu hình.
+
+## Sở hữu dữ liệu
+
+- Identity: tài khoản, vai trò, hồ sơ. Service khác lưu `userId` tham chiếu logic.
+- Catalog: sản phẩm, danh mục, giá hiện tại, tồn kho, đánh giá. Đánh giá lưu `userId`/`orderId`, không ánh xạ JPA sang DB ngoài.
+- Cart: giỏ và dòng giỏ; giá trong giỏ chỉ tham khảo.
+- Order: đơn, dòng đơn, địa chỉ nhận, lịch sử trạng thái. Lưu snapshot tên/giá khi đặt; doanh thu dựa vào thanh toán đã xác nhận.
+- Payment: giao dịch, callback. Không lưu dữ liệu thẻ; bí mật qua biến môi trường.
+- Chatbot: hội thoại, metadata tài liệu, trạng thái indexing. Qdrant lưu chunk/embedding; vector dimension phải phù hợp model embedding.
+
+Mỗi MySQL có user, mật khẩu, volume và mạng nội bộ riêng; ứng dụng không dùng root. Không join SQL hoặc tạo foreign key chéo service; không import entity/repository từ service khác. Đối chiếu ID qua API hoặc sự kiện.
+
+## Giao tiếp và nhất quán
+
+Bắt đầu bằng REST đồng bộ có timeout/lỗi rõ ràng. Docker DNS đủ cho Compose. Chưa thêm broker/retry khi chưa có nghiệp vụ; chỉ retry tác vụ an toàn hoặc có idempotency key.
+
+Đề xuất Order điều phối checkout: kiểm tra giỏ → Catalog giữ tồn kho và cung cấp giá tin cậy → tạo đơn chờ thanh toán → tạo giao dịch Payment. Không tin giá từ trình duyệt, giỏ hoặc LLM. Payment kiểm tra chữ ký, số tiền, mã đơn và chống callback trùng; thông báo đến Order qua API nội bộ có xác thực. Khi hủy/lỗi/hết hạn cần bước bù trả tồn kho và hoàn tiền theo chính sách. Không dùng một `@Transactional` cho nhiều service. Đây là hướng phát triển tiếp theo, chưa có trong scaffold.
+
+Chatbot lấy giá/tồn kho từ Catalog API. RAG dùng tài liệu đã kiểm duyệt; nội dung upload hoặc câu trả lời LLM không cấp quyền thực thi. Tool chỉ cho phép thao tác đọc đã định nghĩa, có timeout/giới hạn kết quả; không đưa API key vào prompt. Câu trả lời cần nguồn và thông báo khi thiếu căn cứ.
+
+## Phân công gợi ý theo kế hoạch nhóm
+
+- Đồng Văn Tú: Identity, Chatbot, quản lý tài liệu RAG.
+- Lê Minh Tân: Cart, Order, giao diện hồ sơ và tra cứu sản phẩm qua Identity/Catalog API.
+- Đỗ Đăng Trường: Catalog, Payment, giao diện quản trị đơn và báo cáo qua Order API.
+
+Phân công giao diện/use case có thể khác ranh giới service. Thống nhất DTO/API trước khi làm song song; không nhân bản entity để tiện chia việc.
+
+## Giới hạn
+
+Đây là bộ khung kiến trúc. Test H2 xác minh startup, health, rào chắn HTTP; chưa chứng minh tương thích MySQL/container, JWT, callback, nhất quán đơn/tồn kho hoặc chất lượng RAG. Chưa có migration, frontend, CI, tracing hoặc hợp đồng API nghiệp vụ. Chưa có endpoint nghiệp vụ nên mặc định từ chối truy cập.

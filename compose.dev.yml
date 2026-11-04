@@ -1,0 +1,23 @@
+# Optional loopback ports for running Java services from IntelliJ.
+services:
+  identity-db:
+    ports:
+      - "127.0.0.1:33061:3306"
+  catalog-db:
+    ports:
+      - "127.0.0.1:33062:3306"
+  cart-db:
+    ports:
+      - "127.0.0.1:33063:3306"
+  order-db:
+    ports:
+      - "127.0.0.1:33064:3306"
+  payment-db:
+    ports:
+      - "127.0.0.1:33065:3306"
+  chatbot-db:
+    ports:
+      - "127.0.0.1:33066:3306"
+  qdrant:
+    ports:
+      - "127.0.0.1:6333:6333"
