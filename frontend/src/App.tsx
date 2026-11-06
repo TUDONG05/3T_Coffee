@@ -8,6 +8,7 @@ import AuthPage from './pages/AuthPage'
 import type { AuthView } from './pages/AuthPage'
 import AccountPage from './pages/AccountPage'
 const CustomersPage = lazy(() => import('./pages/CustomersPage'))
+const MenuPage = lazy(() => import('./pages/MenuPage'))
 
 function Brand() {
   return <Link className="brand" href="/" aria-label="3T Coffee - Trang chủ"><span className="brand-symbol"><img src="/images/logo.png" alt="Logo 3T Coffee" width={84} height={56}/></span><span className="sr-only">3T Coffee</span></Link>
@@ -19,11 +20,11 @@ function LandingPage({ dialogOpen = false }: { dialogOpen?: boolean }) {
       <p className="hero-brand">3T Coffee</p>
       <h1 id={dialogOpen ? 'home-title' : 'page-title'} tabIndex={-1}>Một tách cà phê.<br/>Một khoảng bình yên.</h1>
       <p className="hero-description">Chào bạn đến với 3T Coffee.</p>
-      <a className="hero-cta" href="#coffee-menu">Khám phá thực đơn</a>
+      <Link className="hero-cta" href="/menu">Khám phá thực đơn</Link>
     </section>
     <section id="coffee-menu" className="coffee-intro" aria-labelledby="menu-title">
       <div><h2 id="menu-title">Cà phê cho mỗi ngày</h2><p>Từ vị cà phê đậm đà đến một ly sữa dịu nhẹ, luôn có một hương vị dành cho bạn.</p></div>
-      <div className="menu-intro-note"><Icon name="cup" size={28}/><p>Thực đơn đang được cập nhật.<br/>Hẹn bạn một ly cà phê thật ngon.</p></div>
+      <div className="menu-intro-note"><Icon name="cup" size={28}/><p>Thực đơn phong phú với nhiều món ngon.<br/><Link href="/menu" style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 600 }}>Xem thực đơn chi tiết tại đây →</Link></p></div>
     </section>
   </main>
 }
@@ -50,7 +51,17 @@ function Application() {
   const isAuth = ['login', 'register', 'forgot-password', 'reset-password'].includes(view)
 
   useEffect(() => {
-    const titles: Record<string, string> = { '/': 'Trang chủ', '/login': 'Đăng nhập', '/register': 'Đăng ký', '/forgot-password': 'Quên mật khẩu', '/reset-password': 'Đặt lại mật khẩu', '/account': 'Thông tin cá nhân', '/account/password': 'Đổi mật khẩu', '/admin/customers': 'Tài khoản khách hàng' }
+    const titles: Record<string, string> = {
+      '/': 'Trang chủ',
+      '/menu': 'Thực đơn',
+      '/login': 'Đăng nhập',
+      '/register': 'Đăng ký',
+      '/forgot-password': 'Quên mật khẩu',
+      '/reset-password': 'Đặt lại mật khẩu',
+      '/account': 'Thông tin cá nhân',
+      '/account/password': 'Đổi mật khẩu',
+      '/admin/customers': 'Tài khoản khách hàng'
+    }
     document.title = `${titles[path] ?? 'Không tìm thấy trang'} | 3T Coffee`
     document.getElementById('page-title')?.focus({ preventScroll: true })
   }, [path])
@@ -69,11 +80,12 @@ function Application() {
   else if (session && isAuth && view !== 'reset-password') page = <Redirect to="/account"/>
   else if (isAuth) page = <><LandingPage dialogOpen/><AuthPage key={route} view={view as AuthView}/></>
   else if (path === '/') page = <LandingPage/>
+  else if (path === '/menu') page = <MenuPage/>
   else if (path === '/account' || path === '/account/password' || path === '/admin/customers') {
     page = <AccountLayout path={path} onLogout={signOut} pending={loggingOut}>{path === '/admin/customers' ? session?.user.roles.includes('ADMIN') ? <CustomersPage/> : <div className="content-card forbidden"><Icon name="shield" size={40}/><h1 id="page-title" tabIndex={-1}>Bạn chưa có quyền truy cập</h1><p>Trang này dành cho quản trị viên.</p><Button type="primary" href="/account">Về tài khoản của tôi</Button></div> : <AccountPage key={path} password={path.endsWith('/password')}/>}</AccountLayout>
   } else page = <main id="main-content" className="empty-state not-found"><Icon name="cup" size={48}/><h1 id="page-title" tabIndex={-1}>Chưa tìm thấy góc này.</h1><p>Trang bạn đang tìm không tồn tại hoặc đã được chuyển đi.</p><Button type="primary" href={session ? '/account' : '/login'}>Quay về trang tài khoản</Button></main>
 
-  return <div className="app-shell"><a className="skip-link" href="#main-content">Đến nội dung chính</a><header className="site-header"><div className="header-inner"><div className="header-left"><Brand/><nav className="primary-nav" aria-label="Điều hướng chính"><Link href="/" className={path === '/' || isAuth ? 'active' : ''}>Trang chủ</Link><a href={path === '/' || isAuth ? '#coffee-menu' : '/#coffee-menu'}>Thực đơn</a></nav></div><nav className="header-nav" aria-label="Tài khoản">{session ? <Link className="header-account" href="/account"><Icon name="user" size={17}/><span>{session.user.fullName}</span></Link> : <><Link href="/login" className={path === '/login' ? 'active' : ''}>Đăng nhập</Link><Link href="/register" className={path === '/register' ? 'active' : ''}>Tạo tài khoản</Link></>}</nav></div></header>
+  return <div className="app-shell"><a className="skip-link" href="#main-content">Đến nội dung chính</a><header className="site-header"><div className="header-inner"><div className="header-left"><Brand/><nav className="primary-nav" aria-label="Điều hướng chính"><Link href="/" className={path === '/' ? 'active' : ''}>Trang chủ</Link><Link href="/menu" className={path === '/menu' ? 'active' : ''}>Thực đơn</Link></nav></div><nav className="header-nav" aria-label="Tài khoản">{session ? <Link className="header-account" href="/account"><Icon name="user" size={17}/><span>{session.user.fullName}</span></Link> : <><Link href="/login" className={path === '/login' ? 'active' : ''}>Đăng nhập</Link><Link href="/register" className={path === '/register' ? 'active' : ''}>Tạo tài khoản</Link></>}</nav></div></header>
     <Suspense fallback={<div className="loading-state" role="status"><Spin/>Đang tải trang…</div>}>{page}</Suspense><footer className="site-footer"><span>© {new Date().getFullYear()} 3T Coffee</span></footer></div>
 }
 

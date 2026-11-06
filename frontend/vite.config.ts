@@ -9,6 +9,14 @@ export default defineConfig(({ mode }) => {
     server: {
       headers: { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' },
       proxy: {
+        '/api/categories': {
+          target: 'http://localhost:8082',
+          changeOrigin: true,
+        },
+        '/api/products': {
+          target: 'http://localhost:8082',
+          changeOrigin: true,
+        },
         // Use the gateway by default; a local identity service can be selected in .env.local.
         '/api': env.API_PROXY_TARGET || 'http://localhost:8080',
       },
