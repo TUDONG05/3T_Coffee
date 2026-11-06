@@ -3,3 +3,4 @@ dist
 dist-ssr
 *.local
 npm-debug.log*
+/.npm-cache/
