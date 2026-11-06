@@ -193,13 +193,21 @@ export default function MenuPage() {
                             src={product.imageUrl}
                             className="product-card-img"
                             loading="lazy"
+                            onError={(e) => {
+                              const target = e.currentTarget
+                              target.style.display = 'none'
+                              const placeholder = target.parentElement?.querySelector('.product-card-placeholder') as HTMLElement | null
+                              if (placeholder) placeholder.style.display = 'flex'
+                            }}
                           />
-                        ) : (
-                          <div className="product-card-placeholder">
-                            <span className="placeholder-brand">Tu’s Coffee</span>
-                            <span className="placeholder-sub">Hình ảnh đang cập nhật</span>
-                          </div>
-                        )}
+                        ) : null}
+                        <div
+                          className="product-card-placeholder"
+                          style={{ display: product.imageUrl ? 'none' : 'flex' }}
+                        >
+                          <span className="placeholder-brand">Tu’s Coffee</span>
+                          <span className="placeholder-sub">Hình ảnh đang cập nhật</span>
+                        </div>
                       </div>
                     }
                   >
