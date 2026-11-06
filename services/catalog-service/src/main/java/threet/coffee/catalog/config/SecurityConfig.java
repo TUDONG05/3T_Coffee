@@ -10,11 +10,13 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        // Replace denyAll with explicit JWT/role rules when implementing business APIs.
-        // CSRF protection stays enabled until an explicit stateless auth strategy is implemented.
-        return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                .anyRequest().denyAll())
+        return http
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET,
+                                "/actuator/health", "/actuator/health/**",
+                                "/api/categories", "/api/products").permitAll()
+                        .anyRequest().denyAll())
                 .build();
     }
 }
