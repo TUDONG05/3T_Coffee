@@ -10,14 +10,14 @@ Giữ Java 21 và Spring Boot 4.1.2 của dự án ban đầu. Nginx làm API ga
 
 | Service | Cổng JVM | API gateway | Database riêng | Phạm vi phát triển |
 | --- | --- | --- | --- | --- |
-| identity-service | 8081 | `/api/auth`, `/api/users` | coffee_identity | Tài khoản, hồ sơ, đăng ký/nhập/xuất, quên mật khẩu, vai trò |
+| identity-service | 8081 | `/api/auth`, `/api/users` | 3t_coffee | Tài khoản, hồ sơ, đăng ký/nhập/xuất, quên mật khẩu, vai trò |
 | catalog-service | 8082 | `/api/products`, `/api/categories`, `/api/reviews` | coffee_catalog | Sản phẩm, danh mục, tồn kho, tìm kiếm, đánh giá |
 | cart-service | 8083 | `/api/cart` | coffee_cart | Giỏ hàng, mặt hàng, số lượng |
 | order-service | 8084 | `/api/orders` | coffee_order | Đặt hàng, lịch sử, trạng thái, hủy, quản trị đơn, doanh thu |
 | payment-service | 8085 | `/api/payments` | coffee_payment | Giao dịch, callback thanh toán, hoàn tiền |
 | chatbot-service | 8086 | `/api/chat`, `/api/knowledge` | coffee_chatbot + Qdrant | Hội thoại, tri thức, Gemini, tool calling, RAG |
 
-Các API là ranh giới thiết kế, **chưa có controller nghiệp vụ**. Hiện service cung cấp health và từ chối các yêu cầu khác (403). Chưa triển khai JWT, CRUD, thanh toán, giao diện, HTTP client giữa service hoặc Gemini/RAG thực tế. Các biến `app.ai.*`, `app.rag.*`, `app.services.*` mới là hợp đồng cấu hình cho bước tiếp theo.
+`identity-service` đã có API đăng ký với OTP qua email, đăng nhập, đăng xuất, refresh token, quên/đặt lại mật khẩu, hồ sơ và quản trị tài khoản. Đăng ký chỉ tạo tài khoản sau khi xác thực OTP; xem [cấu hình Gmail SMTP](docs/registration-otp.md). Giao diện tài khoản React/Vite nằm trong `frontend/`; xem [hướng dẫn chạy frontend](frontend/README.md). Các service còn lại hiện là bộ khung với health và rào chắn truy cập, chưa triển khai nghiệp vụ sản phẩm, giỏ hàng, đơn hàng, thanh toán hoặc Gemini/RAG. Các biến `app.ai.*`, `app.rag.*`, `app.services.*` mới là hợp đồng cấu hình cho bước tiếp theo.
 
 ## Cấu trúc
 
@@ -47,7 +47,7 @@ Cần JDK 21. Maven Wrapper tự tải Maven khi cần. Chạy từ thư mục g
 .\mvnw.cmd -B -ntp clean verify
 ```
 
-Mỗi service có bốn test HTTP: health công khai, readiness gồm DB, API dự phòng bị chặn ở GET/POST và endpoint quản trị không công khai. Profile `test` dùng H2, không cần Docker/MySQL. H2 không thay thế kiểm thử MySQL khi thêm entity, query, migration.
+Các service có test HTTP cho health, readiness, rào chắn API và endpoint quản trị. Identity có thêm kiểm thử luồng tài khoản. Profile `test` dùng H2, không cần Docker/MySQL. H2 không thay thế kiểm thử MySQL cho entity, query và migration. Kiểm thử frontend chạy bằng `npm.cmd test` trong `frontend/`.
 
 Build riêng một service cùng các parent:
 

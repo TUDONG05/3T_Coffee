@@ -1,0 +1,30 @@
+.registration-steps { display:flex; gap:20px; list-style:none; padding:0; margin:0 0 18px; }
+.registration-steps li { display:flex; align-items:center; gap:8px; color:#888; font-size:12px; }
+.registration-steps li>span { display:grid; place-items:center; width:24px; height:24px; border:1px solid #ddd; border-radius:50%; flex-shrink:0; }
+.registration-steps .current { color:#d50032; font-weight:600; }
+.registration-steps .current>span { color:#fff; background:#d50032; border-color:#d50032; }
+.registration-steps .complete>span { color:#d50032; border-color:#d50032; }
+.auth-dialog.registration-dialog .ant-modal-container { padding:32px 30px 26px; }
+.auth-dialog.registration-dialog .account-auth-tabs { margin-bottom:20px; }
+.auth-dialog.registration-dialog .field .ant-form-item-label { padding-bottom:6px; }
+.auth-dialog.registration-dialog .field .ant-form-item-label>label { font-size:13px; }
+.auth-dialog.registration-dialog .field .ant-input-affix-wrapper { min-height:44px; padding:8px 12px; }
+.auth-dialog.registration-dialog .field input.ant-input:not(.ant-input-affix-wrapper input) { min-height:44px; padding:8px 12px; }
+.auth-dialog.registration-dialog .registration-panel .field { margin-bottom:12px; }
+.auth-dialog.registration-dialog .submit-button { height:46px; font-size:16px; }
+.auth-dialog.registration-dialog .google-sign-in { margin-top:20px; }
+.auth-dialog.registration-dialog .google-sign-in .ant-divider { margin-bottom:18px; }
+.registration-email { margin-bottom:24px; }
+.registration-email h2 { font-size:20px; margin-bottom:10px; }
+.registration-email p { font-size:14px; color:#777; overflow-wrap:anywhere; margin:0; }
+.registration-email strong { color:#333; font-weight:500; }
+.registration-expiry { margin:0 0 16px; color:#777; font-size:12px; }
+.registration-expiry.expired { color:#d50032; }
+.registration-secondary-actions { display:flex; justify-content:space-between; gap:12px; margin-top:16px; flex-wrap:wrap; }
+.registration-secondary-actions .ant-btn { padding-inline:0; }
+@media(max-width:480px) {
+  .auth-dialog.registration-dialog .ant-modal-container { padding:32px 22px 24px; }
+  .registration-steps { gap:12px; }
+  .registration-steps li { gap:6px; font-size:11px; }
+  .registration-secondary-actions .ant-btn { font-size:12px; }
+}

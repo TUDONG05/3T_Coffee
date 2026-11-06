@@ -1,5 +1,23 @@
 ﻿# Ranh giới microservice
 
+## Tổ chức code theo layer
+
+Mỗi service tổ chức package theo layer bên dưới package gốc `threet.coffee.<service>`:
+
+```text
+controller/   # REST endpoint, nhận request và trả response
+service/      # Nghiệp vụ, transaction, phát token và gửi email
+repository/   # Truy cập dữ liệu bằng Spring Data JPA
+entity/       # JPA entity và enum trạng thái/vai trò
+dto/          # Request/response và validation
+exception/    # Exception nghiệp vụ và REST exception handler
+config/       # Cấu hình Spring, bảo mật, filter và khóa JWT
+```
+
+Controller gọi service; service dùng repository và entity. DTO mô tả dữ liệu trao đổi qua API. Không tạo package cấp đầu theo chức năng như `auth`, `user`, `token`, `reset` hoặc `mail`. Ví dụ `AuthController` và `AccountController` cùng nằm trong `controller`, còn `AuthService` và `AccountService` cùng nằm trong `service`.
+
+`identity-service` đã có các layer trên. Các service còn lại hiện chỉ có lớp khởi động và `config`; bổ sung layer khi có class thực tế, không tạo thư mục rỗng. Giữ lớp `*Application` tại package gốc để Spring quét component, entity và repository trong service. Mỗi service vẫn sở hữu dữ liệu và các layer riêng, không dùng chung entity/repository giữa service.
+
 ## Sơ đồ
 
 ```mermaid
@@ -25,7 +43,7 @@ flowchart LR
     Order -. HTTP sẽ triển khai .-> Payment
 ```
 
-Nét đứt là tích hợp dự kiến, chưa có client thực thi. Website chưa được tạo. Kết nối DB và gateway đã được cấu hình.
+Nét đứt là tích hợp dự kiến, chưa có client thực thi. Giao diện tài khoản React/Vite đã có trong `frontend/` và gọi API identity qua proxy `/api`. Kết nối DB và gateway đã được cấu hình.
 
 ## Sở hữu dữ liệu
 
@@ -56,4 +74,4 @@ Phân công giao diện/use case có thể khác ranh giới service. Thống nh
 
 ## Giới hạn
 
-Đây là bộ khung kiến trúc. Test H2 xác minh startup, health, rào chắn HTTP; chưa chứng minh tương thích MySQL/container, JWT, callback, nhất quán đơn/tồn kho hoặc chất lượng RAG. Chưa có migration, frontend, CI, tracing hoặc hợp đồng API nghiệp vụ. Chưa có endpoint nghiệp vụ nên mặc định từ chối truy cập.
+Identity đã có migration, API tài khoản/JWT và giao diện tài khoản. Test H2 xác minh startup, health, rào chắn HTTP và các luồng tài khoản; chưa chứng minh tương thích MySQL/container hoặc gửi SMTP thật. Frontend có kiểm thử API client và đã kiểm tra kết nối qua Vite proxy với identity trên H2; kiểm tra trực quan trên trình duyệt chưa thực hiện được trong phiên phát triển này. Các service ngoài identity vẫn là bộ khung, chưa có nghiệp vụ callback, nhất quán đơn/tồn kho hoặc Gemini/RAG. Chưa có CI hoặc tracing.
