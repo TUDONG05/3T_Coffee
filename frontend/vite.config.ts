@@ -9,6 +9,14 @@ export default defineConfig(({ mode }) => {
     server: {
       headers: { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' },
       proxy: {
+        '/api/auth': {
+          target: 'http://localhost:8081',
+          changeOrigin: true,
+        },
+        '/api/users': {
+          target: 'http://localhost:8081',
+          changeOrigin: true,
+        },
         '/api/categories': {
           target: 'http://localhost:8082',
           changeOrigin: true,
