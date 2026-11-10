@@ -5,4 +5,14 @@
     <parent><groupId>threet</groupId><artifactId>coffee-services</artifactId><version>0.0.1-SNAPSHOT</version></parent>
     <artifactId>order-service</artifactId>
     <name>3T Coffee Order Service</name>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+    </dependencies>
 </project>

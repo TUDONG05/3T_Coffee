@@ -1,0 +1,22 @@
+CREATE TABLE payment_transactions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    transaction_code VARCHAR(64) NOT NULL UNIQUE,
+    order_id BIGINT NOT NULL,
+    order_code VARCHAR(32) NOT NULL,
+    user_id BIGINT NOT NULL,
+    amount BIGINT NOT NULL,
+    payment_method VARCHAR(30) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    vietqr_url VARCHAR(500),
+    bank_name VARCHAR(100),
+    account_no VARCHAR(50),
+    account_name VARCHAR(100),
+    transfer_content VARCHAR(100),
+    paid_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_order_id (order_id),
+    INDEX idx_order_code (order_code),
+    INDEX idx_user_id (user_id),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
