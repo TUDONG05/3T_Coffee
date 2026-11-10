@@ -1,6 +1,7 @@
 package threet.coffee.catalog.repository;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -31,4 +32,22 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> searchPaged(@Param("categorySlug") String categorySlug,
                               @Param("q") String q,
                               Pageable pageable);
+
+    @Query("""
+        SELECT p FROM Product p JOIN FETCH p.category c
+        WHERE (:categorySlug IS NULL OR c.slug = :categorySlug)
+          AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :q, '%'))
+                          OR LOWER(p.description) LIKE LOWER(CONCAT('%', :q, '%')))
+          AND (:available IS NULL OR p.available = :available)
+        """)
+    Page<Product> searchAdmin(@Param("categorySlug") String categorySlug,
+                              @Param("q") String q,
+                              @Param("available") Boolean available,
+                              Pageable pageable);
+
+    Optional<Product> findBySlug(String slug);
+
+    boolean existsBySlugIgnoreCase(String slug);
+
+    long countByCategoryId(Long categoryId);
 }
