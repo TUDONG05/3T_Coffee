@@ -21,6 +21,14 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:8082',
           changeOrigin: true,
         },
+        '/api/orders': {
+          target: 'http://localhost:8084',
+          changeOrigin: true,
+        },
+        '/api/payments': {
+          target: 'http://localhost:8085',
+          changeOrigin: true,
+        },
         // Use the gateway by default; a local identity service can be selected in .env.local.
         '/api': env.API_PROXY_TARGET || 'http://localhost:8080',
       },

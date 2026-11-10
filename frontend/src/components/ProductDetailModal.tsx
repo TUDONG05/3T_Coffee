@@ -1,7 +1,23 @@
 import { useEffect, useState } from 'react'
-import { Avatar, Button, Divider, Empty, Input, List, Modal, Rate, Spin, Tag } from 'antd'
+import {
+  Avatar,
+  Button,
+  Divider,
+  Empty,
+  Input,
+  InputNumber,
+  List,
+  Modal,
+  Rate,
+  Space,
+  Spin,
+  Tag,
+  message,
+} from 'antd'
+import { ShoppingCartOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Notice, getError } from './ui'
 import { useAuth } from '../context/AuthContext'
+import { useCart } from '../context/CartContext'
 import { navigate } from './navigation'
 import type { Product, ProductDetail, Review, ReviewPage } from '../types'
 
@@ -13,10 +29,15 @@ interface ProductDetailModalProps {
 
 export default function ProductDetailModal({ productId, onClose, onOrderNow }: ProductDetailModalProps) {
   const { api, session } = useAuth()
+  const { addToCart, setIsCartOpen } = useCart()
   const [product, setProduct] = useState<ProductDetail | null>(null)
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string>('')
+
+  // Ordering options
+  const [quantity, setQuantity] = useState<number>(1)
+  const [options, setOptions] = useState<string>('')
 
   // Review form states
   const [rating, setRating] = useState<number>(5)
@@ -37,6 +58,8 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
     setError('')
     setReviewSuccess('')
     setReviewError('')
+    setQuantity(1)
+    setOptions('')
 
     Promise.all([
       api.request<ProductDetail>(`/products/${productId}`, { auth: false }),
@@ -59,6 +82,24 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
       cancelled = true
     }
   }, [productId, api])
+
+  function handleAddToCart() {
+    if (!product) return
+    addToCart(product, quantity, options.trim() || undefined)
+    message.success(`Đã thêm ${quantity} × ${product.name} vào giỏ hàng!`)
+    onClose()
+  }
+
+  function handleDirectOrder() {
+    if (!product) return
+    addToCart(product, quantity, options.trim() || undefined)
+    onClose()
+    if (onOrderNow) {
+      onOrderNow(product)
+    } else {
+      setIsCartOpen(true)
+    }
+  }
 
   async function handleReviewSubmit() {
     if (!productId || submitting) return
@@ -85,7 +126,6 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
       setComment('')
       setRating(5)
 
-      // Add to list and update product stats
       setReviews((prev) => [created, ...prev])
       if (product) {
         const newTotal = product.totalReviews + 1
@@ -157,25 +197,48 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
                 {product.description || 'Hương vị cà phê nguyên chất, thơm lừng đặc trưng của 3T Coffee.'}
               </p>
 
-              <div>
-                {onOrderNow ? (
-                  <Button
-                    type="primary"
-                    size="large"
-                    style={{ background: '#b3261e', borderColor: '#b3261e' }}
-                    onClick={() => {
-                      onClose()
-                      onOrderNow(product)
-                    }}
-                  >
-                    Đặt món này ngay
-                  </Button>
-                ) : (
-                  <Tag color={product.available ? 'success' : 'default'} style={{ fontSize: 13, padding: '4px 8px' }}>
-                    {product.available ? 'Đang phục vụ' : 'Tạm hết món'}
-                  </Tag>
-                )}
-              </div>
+              {product.available ? (
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                    <span style={{ fontSize: 13, color: '#666' }}>Số lượng:</span>
+                    <InputNumber
+                      min={1}
+                      max={99}
+                      value={quantity}
+                      onChange={(val) => setQuantity(val || 1)}
+                    />
+                    <Input
+                      placeholder="Ghi chú (ít đá, ít đường…)"
+                      value={options}
+                      onChange={(e) => setOptions(e.target.value)}
+                      style={{ maxWidth: 200 }}
+                    />
+                  </div>
+
+                  <Space>
+                    <Button
+                      icon={<ShoppingCartOutlined />}
+                      size="large"
+                      onClick={handleAddToCart}
+                    >
+                      Thêm vào giỏ
+                    </Button>
+                    <Button
+                      type="primary"
+                      icon={<ThunderboltOutlined />}
+                      size="large"
+                      style={{ background: '#b3261e', borderColor: '#b3261e' }}
+                      onClick={handleDirectOrder}
+                    >
+                      Đặt ngay
+                    </Button>
+                  </Space>
+                </div>
+              ) : (
+                <Tag color="default" style={{ fontSize: 13, padding: '4px 8px' }}>
+                  Tạm hết món
+                </Tag>
+              )}
             </div>
           </div>
 
@@ -201,53 +264,67 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
                     onChange={(e) => setComment(e.target.value)}
                     maxLength={1000}
                     showCount
-                    style={{ marginBottom: 12 }}
                   />
                   {reviewError && <Notice kind="error">{reviewError}</Notice>}
                   {reviewSuccess && <Notice kind="success">{reviewSuccess}</Notice>}
-                  <Button
-                    type="primary"
-                    onClick={handleReviewSubmit}
-                    loading={submitting}
-                    disabled={submitting}
-                    style={{ background: '#b3261e', borderColor: '#b3261e' }}
-                  >
-                    Gửi đánh giá
-                  </Button>
+                  <div style={{ marginTop: 12, textAlign: 'right' }}>
+                    <Button
+                      type="primary"
+                      loading={submitting}
+                      onClick={handleReviewSubmit}
+                      style={{ background: '#b3261e', borderColor: '#b3261e' }}
+                    >
+                      Gửi đánh giá
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div style={{ textAlign: 'center', padding: '10px 0' }}>
-                  <p style={{ margin: '0 0 10px 0', color: '#666' }}>Bạn đã thưởng thức món này? Hãy đăng nhập để viết đánh giá.</p>
-                  <Button type="default" onClick={() => navigate('/login')}>Đăng nhập để đánh giá</Button>
+                  <p style={{ margin: '0 0 10px 0', color: '#666' }}>
+                    Vui lòng đăng nhập để chia sẻ đánh giá của bạn về món này.
+                  </p>
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      onClose()
+                      navigate('/login?next=/menu')
+                    }}
+                    style={{ background: '#b3261e', borderColor: '#b3261e' }}
+                  >
+                    Đăng nhập ngay
+                  </Button>
                 </div>
               )}
             </div>
 
-            {/* Reviews List */}
+            {/* Reviews list */}
             {reviews.length === 0 ? (
-              <Empty description="Chưa có đánh giá nào cho món này. Hãy là người đầu tiên chia sẻ cảm nhận!" />
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Chưa có đánh giá nào cho món này. Hãy là người đầu tiên thưởng thức và chia sẻ!"
+              />
             ) : (
               <List
-                itemLayout="horizontal"
                 dataSource={reviews}
-                renderItem={(item) => (
-                  <List.Item style={{ padding: '12px 0' }}>
+                itemLayout="horizontal"
+                renderItem={(rev) => (
+                  <List.Item key={rev.id}>
                     <List.Item.Meta
-                      avatar={<Avatar style={{ backgroundColor: '#b3261e' }}>{item.userName.charAt(0).toUpperCase()}</Avatar>}
+                      avatar={
+                        <Avatar style={{ backgroundColor: '#f56a00' }}>
+                          {(rev.userName || 'K').charAt(0).toUpperCase()}
+                        </Avatar>
+                      }
                       title={
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <span style={{ fontWeight: 600 }}>{item.userName}</span>
-                          <Rate disabled value={item.rating} style={{ fontSize: 13, color: '#faad14' }} />
+                          <span style={{ fontWeight: 600 }}>{rev.userName}</span>
+                          <Rate disabled value={rev.rating} style={{ fontSize: 13, color: '#faad14' }} />
+                          <span style={{ fontSize: 12, color: '#999' }}>
+                            {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
+                          </span>
                         </div>
                       }
-                      description={
-                        <div>
-                          <p style={{ margin: '4px 0', color: '#333' }}>{item.comment || 'Khách hàng không để lại nhận xét văn bản.'}</p>
-                          <small style={{ color: '#999' }}>
-                            {new Date(item.createdAt).toLocaleDateString('vi-VN')}
-                          </small>
-                        </div>
-                      }
+                      description={rev.comment || <em style={{ color: '#aaa' }}>Đánh giá {rev.rating} sao không kèm nhận xét.</em>}
                     />
                   </List.Item>
                 )}

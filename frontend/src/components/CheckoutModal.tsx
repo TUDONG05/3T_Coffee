@@ -1,0 +1,284 @@
+import { useEffect, useState } from 'react'
+import {
+  Alert,
+  Button,
+  Divider,
+  Form,
+  Input,
+  Modal,
+  Radio,
+  Space,
+  Typography,
+} from 'antd'
+import {
+  CreditCardOutlined,
+  DollarCircleOutlined,
+  EnvironmentOutlined,
+  PhoneOutlined,
+  ShoppingOutlined,
+  UserOutlined,
+} from '@ant-design/icons'
+import { useAuth } from '../context/AuthContext'
+import { useCart } from '../context/CartContext'
+import type { CartItem, Order } from '../types'
+import { getError } from './ui'
+
+const { Text, Title } = Typography
+
+export interface CheckoutModalProps {
+  open: boolean
+  onClose: () => void
+  items: CartItem[]
+  onOrderSuccess: (order: Order) => void
+}
+
+export default function CheckoutModal({
+  open,
+  onClose,
+  items,
+  onOrderSuccess,
+}: CheckoutModalProps) {
+  const { session, api } = useAuth()
+  const { clearCart } = useCart()
+  const [form] = Form.useForm()
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  // Pre-fill user data when modal opens
+  useEffect(() => {
+    if (open && session?.user) {
+      form.setFieldsValue({
+        customerName: session.user.fullName || '',
+        customerPhone: session.user.phone || '',
+        shippingAddress: session.user.deliveryAddress || '',
+        notes: '',
+        paymentMethod: 'VIETQR',
+      })
+    }
+  }, [open, session, form])
+
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const shippingFee = subtotal >= 200000 ? 0 : 15000
+  const totalAmount = subtotal + shippingFee
+
+  async function handleSubmit(values: {
+    customerName: string
+    customerPhone: string
+    shippingAddress: string
+    notes?: string
+    paymentMethod: string
+  }) {
+    if (!items.length) {
+      setError('Giỏ hàng đang trống.')
+      return
+    }
+
+    setSubmitting(true)
+    setError('')
+
+    try {
+      const orderPayload = {
+        customerName: values.customerName.trim(),
+        customerPhone: values.customerPhone.trim(),
+        shippingAddress: values.shippingAddress.trim(),
+        notes: values.notes ? values.notes.trim() : undefined,
+        paymentMethod: values.paymentMethod,
+        items: items.map((i) => ({
+          productId: i.productId,
+          productName: i.name,
+          productImage: i.imageUrl,
+          categoryName: i.categoryName,
+          unitPrice: i.price,
+          quantity: i.quantity,
+          options: i.options || undefined,
+        })),
+      }
+
+      const order = await api.request<Order>('/orders', {
+        method: 'POST',
+        body: orderPayload,
+      })
+
+      clearCart()
+      onClose()
+      onOrderSuccess(order)
+    } catch (err) {
+      setError(getError(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      footer={null}
+      width={680}
+      centered
+      destroyOnHidden
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, color: '#b3261e' }}>
+          <ShoppingOutlined />
+          <span>Xác nhận thông tin đặt hàng</span>
+        </div>
+      }
+    >
+      {error && (
+        <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+      )}
+
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={handleSubmit}
+        initialValues={{ paymentMethod: 'VIETQR' }}
+      >
+        <div style={{ maxHeight: 220, overflowY: 'auto', marginBottom: 16, paddingRight: 6 }}>
+          <Text strong style={{ fontSize: 14, color: '#555', display: 'block', marginBottom: 8 }}>
+            Danh sách món ({items.reduce((s, i) => s + i.quantity, 0)} món)
+          </Text>
+          {items.map((item) => (
+            <div
+              key={`${item.productId}-${item.options || ''}`}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '8px 0',
+                borderBottom: '1px solid #f0f0f0',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                {item.imageUrl ? (
+                  <img
+                    src={item.imageUrl}
+                    alt={item.name}
+                    style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 8,
+                      background: '#eee',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      color: '#888',
+                    }}
+                  >
+                    3T
+                  </div>
+                )}
+                <div>
+                  <div style={{ fontWeight: 600 }}>{item.name}</div>
+                  <div style={{ fontSize: 12, color: '#888' }}>
+                    {item.price.toLocaleString('vi-VN')} đ × {item.quantity}
+                    {item.options ? ` (${item.options})` : ''}
+                  </div>
+                </div>
+              </div>
+              <div style={{ fontWeight: 600, color: '#1a1a1a' }}>
+                {(item.price * item.quantity).toLocaleString('vi-VN')} đ
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ background: '#fdfbf9', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <Text type="secondary">Tạm tính:</Text>
+            <Text>{subtotal.toLocaleString('vi-VN')} đ</Text>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <Text type="secondary">Phí giao hàng:</Text>
+            <Text>{shippingFee === 0 ? <span style={{ color: '#2e7d32' }}>Miễn phí (Đơn &gt; 200k)</span> : `${shippingFee.toLocaleString('vi-VN')} đ`}</Text>
+          </div>
+          <Divider style={{ margin: '8px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <Text strong style={{ fontSize: 15 }}>Tổng cộng thanh toán:</Text>
+            <Text strong style={{ fontSize: 20, color: '#b3261e' }}>
+              {totalAmount.toLocaleString('vi-VN')} đ
+            </Text>
+          </div>
+        </div>
+
+        <Title level={5} style={{ marginTop: 0, marginBottom: 12 }}>Thông tin giao nhận</Title>
+
+        <Form.Item
+          label="Họ và tên người nhận"
+          name="customerName"
+          rules={[{ required: true, message: 'Vui lòng nhập họ tên người nhận' }]}
+        >
+          <Input prefix={<UserOutlined style={{ color: '#aaa' }} />} placeholder="Ví dụ: Nguyễn Văn A" />
+        </Form.Item>
+
+        <Form.Item
+          label="Số điện thoại nhận hàng"
+          name="customerPhone"
+          rules={[
+            { required: true, message: 'Vui lòng nhập số điện thoại' },
+            { pattern: /^[0-9+() -]{9,15}$/, message: 'Số điện thoại không hợp lệ' },
+          ]}
+        >
+          <Input prefix={<PhoneOutlined style={{ color: '#aaa' }} />} placeholder="Ví dụ: 0987654321" />
+        </Form.Item>
+
+        <Form.Item
+          label="Địa chỉ giao hàng chi tiết"
+          name="shippingAddress"
+          rules={[{ required: true, message: 'Vui lòng nhập địa chỉ nhận hàng' }]}
+        >
+          <Input prefix={<EnvironmentOutlined style={{ color: '#aaa' }} />} placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành" />
+        </Form.Item>
+
+        <Form.Item label="Ghi chú đơn hàng (không bắt buộc)" name="notes">
+          <Input.TextArea rows={2} placeholder="Ví dụ: Giao giờ hành chính, mang túi giấy, gọi trước khi đến…" />
+        </Form.Item>
+
+        <Title level={5} style={{ marginBottom: 12 }}>Phương thức thanh toán</Title>
+
+        <Form.Item name="paymentMethod" rules={[{ required: true }]}>
+          <Radio.Group style={{ width: '100%' }}>
+            <Space direction="vertical" style={{ width: '100%' }}>
+              <Radio value="VIETQR" style={{ width: '100%', padding: '10px 14px', border: '1px solid #e8e8e8', borderRadius: 8 }}>
+                <Space>
+                  <CreditCardOutlined style={{ fontSize: 18, color: '#1677ff' }} />
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Chuyển khoản VietQR (Khuyên dùng)</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>Quét mã QR qua mọi ứng dụng ngân hàng, xác nhận tức thì</div>
+                  </div>
+                </Space>
+              </Radio>
+
+              <Radio value="COD" style={{ width: '100%', padding: '10px 14px', border: '1px solid #e8e8e8', borderRadius: 8 }}>
+                <Space>
+                  <DollarCircleOutlined style={{ fontSize: 18, color: '#52c41a' }} />
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Thanh toán tiền mặt khi nhận hàng (COD)</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>Thanh toán cho nhân viên giao hàng khi nhận đồ uống</div>
+                  </div>
+                </Space>
+              </Radio>
+            </Space>
+          </Radio.Group>
+        </Form.Item>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 20 }}>
+          <Button onClick={onClose} disabled={submitting}>Hủy bỏ</Button>
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={submitting}
+            style={{ background: '#b3261e', borderColor: '#b3261e', minWidth: 160 }}
+          >
+            Xác nhận đặt hàng
+          </Button>
+        </div>
+      </Form>
+    </Modal>
+  )
+}
