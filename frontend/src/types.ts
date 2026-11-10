@@ -37,10 +37,13 @@ export interface Category {
   id: number
   name: string
   slug: string
+  displayOrder?: number
+  productCount?: number
 }
 
 export interface Product {
   id: number
+  categoryId?: number
   categoryName: string
   categorySlug: string
   name: string
@@ -49,6 +52,12 @@ export interface Product {
   price: number
   imageUrl: string | null
   available: boolean
+  displayOrder?: number
+}
+
+export interface ProductDetail extends Product {
+  averageRating: number
+  totalReviews: number
 }
 
 export interface ProductPage {
@@ -57,4 +66,28 @@ export interface ProductPage {
   page: number
   size: number
   totalPages: number
+}
+
+export interface Review {
+  id: number
+  productId: number
+  userId: number
+  userName: string
+  rating: number
+  comment: string
+  createdAt: string
+}
+
+export interface ReviewPage {
+  content: Review[]
+  totalElements: number
+  page: number
+  size: number
+  totalPages: number
+}
+
+export interface RatingSummary {
+  productId: number
+  averageRating: number
+  totalReviews: number
 }

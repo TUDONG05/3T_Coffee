@@ -17,6 +17,10 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:8082',
           changeOrigin: true,
         },
+        '/api/reviews': {
+          target: 'http://localhost:8082',
+          changeOrigin: true,
+        },
         // Use the gateway by default; a local identity service can be selected in .env.local.
         '/api': env.API_PROXY_TARGET || 'http://localhost:8080',
       },
