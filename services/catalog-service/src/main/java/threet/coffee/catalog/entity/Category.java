@@ -24,8 +24,21 @@ public class Category {
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
     private List<Product> products = new ArrayList<>();
 
+    public Category() {
+    }
+
+    public Category(String name, String slug, int displayOrder) {
+        this.name = name;
+        this.slug = slug;
+        this.displayOrder = displayOrder;
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
     public int getDisplayOrder() { return displayOrder; }
+    public void setDisplayOrder(int displayOrder) { this.displayOrder = displayOrder; }
+    public List<Product> getProducts() { return products; }
 }

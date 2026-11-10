@@ -2,6 +2,7 @@ package threet.coffee.identity.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,6 +12,7 @@ import threet.coffee.identity.dto.AuthDtos.ForgotPasswordRequest;
 import threet.coffee.identity.dto.AuthDtos.LoginRequest;
 import threet.coffee.identity.dto.AuthDtos.LogoutRequest;
 import threet.coffee.identity.dto.AuthDtos.MessageResponse;
+import threet.coffee.identity.dto.AuthDtos.PublicKeyResponse;
 import threet.coffee.identity.dto.AuthDtos.RefreshRequest;
 import threet.coffee.identity.dto.AuthDtos.RegisterRequest;
 import threet.coffee.identity.dto.AuthDtos.ResetPasswordRequest;
@@ -45,6 +47,12 @@ public class AuthController {
         this.authService = authService;
         this.registrations = registrations;
         this.passwordResetOtpService = passwordResetOtpService;
+    }
+
+    @GetMapping("/public-key")
+    public PublicKeyResponse getPublicKey() {
+        String base64 = java.util.Base64.getEncoder().encodeToString(authService.getPublicKey().getEncoded());
+        return new PublicKeyResponse("RS256", base64);
     }
 
     @PostMapping("/register")

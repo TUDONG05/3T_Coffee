@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Card, Col, Empty, Input, Pagination, Row, Select, Spin } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
+import ProductDetailModal from '../components/ProductDetailModal'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import type { Category, ProductPage } from '../types'
@@ -19,6 +20,7 @@ export default function MenuPage() {
   const [productData, setProductData] = useState<ProductPage | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string>('')
+  const [detailProductId, setDetailProductId] = useState<number | null>(null)
 
   // Load categories once
   useEffect(() => {
@@ -184,6 +186,7 @@ export default function MenuPage() {
                   <Card
                     hoverable
                     className="product-card"
+                    onClick={() => setDetailProductId(product.id)}
                     styles={{ body: { padding: '16px 18px 20px' } }}
                     cover={
                       <div className="product-card-cover">
@@ -242,6 +245,11 @@ export default function MenuPage() {
           </>
         )}
       </div>
+
+      <ProductDetailModal
+        productId={detailProductId}
+        onClose={() => setDetailProductId(null)}
+      />
     </main>
   )
 }

@@ -34,10 +34,16 @@ public class JwtService {
                 .id(java.util.UUID.randomUUID().toString())
                 .subject(String.valueOf(user.getId()))
                 .claim(ROLES_CLAIM, List.of(user.getRole().name()))
+                .claim("email", user.getEmail())
+                .claim("name", user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
                 .compact();
+    }
+
+    public java.security.PublicKey getPublicKey() {
+        return keyPair.getPublic();
     }
 
     public Claims parse(String token) {

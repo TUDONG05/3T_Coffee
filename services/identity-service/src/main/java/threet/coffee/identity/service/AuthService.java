@@ -109,6 +109,10 @@ public class AuthService {
         tokenService.revokeAllForUser(user.getId());
     }
 
+    public java.security.PublicKey getPublicKey() {
+        return jwtService.getPublicKey();
+    }
+
     TokenResponse issueTokens(User user) {
         String accessToken = jwtService.issueAccessToken(user);
         String refreshToken = tokenService.issue(user);

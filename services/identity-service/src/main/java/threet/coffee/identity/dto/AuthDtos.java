@@ -48,6 +48,9 @@ public final class AuthDtos {
     public record ForgotPasswordRequest(@NotBlank String email) {
     }
 
+    public record PublicKeyResponse(String algorithm, String publicKey) {
+    }
+
     public record ResetPasswordRequest(
             @NotBlank String token,
             @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).{8,64}$",
