@@ -759,7 +759,7 @@ h2 {
 }
 
 .profile-card .field {
-  max-width:510px;
+  max-width:100%;
   margin-bottom:22px;
 }
 
@@ -772,6 +772,9 @@ h2 {
   padding-top:25px;
   margin-top:30px;
 }
+
+.profile-action-buttons { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.profile-action-buttons > .ant-btn { min-height:44px; }
 
 .form-actions .submit-button {
   width:auto;

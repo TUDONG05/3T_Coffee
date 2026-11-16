@@ -28,10 +28,10 @@ export function Icon({ name, size = 20 }: { name: IconName, size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }
 
-export function Field({ label, hint, icon, ...props }: InputProps & { label: string, hint?: string, icon?: IconName }) {
+export function Field({ label, hint, error, icon, ...props }: InputProps & { label: string, hint?: string, error?: string, icon?: IconName }) {
   const id = useId()
-  const shared = { ...props, id, prefix: icon ? <Icon name={icon} size={18}/> : undefined, 'aria-describedby': hint ? `${id}-hint` : undefined }
-  return <div className="field"><Form.Item layout="vertical" label={label} htmlFor={id} required={props.required} extra={hint ? <span id={`${id}-hint`}>{hint}</span> : undefined}>
+  const shared = { ...props, id, prefix: icon ? <Icon name={icon} size={18}/> : undefined, 'aria-invalid': error ? true : undefined, 'aria-describedby': [error ? `${id}-error` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined }
+  return <div className="field"><Form.Item layout="vertical" label={label} htmlFor={id} required={props.required} validateStatus={error ? 'error' : undefined} help={error ? <span id={`${id}-error`} role="alert">{error}</span> : undefined} extra={hint ? <span id={`${id}-hint`}>{hint}</span> : undefined}>
     {props.type === 'password' ? <Input.Password {...shared}/> : <Input {...shared}/>}
   </Form.Item></div>
 }
