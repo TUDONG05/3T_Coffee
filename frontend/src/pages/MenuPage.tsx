@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Card, Col, Empty, Input, Pagination, Row, Select, Spin } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
+import { Link } from '../components/navigation'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import type { Category, ProductPage } from '../types'
@@ -181,6 +182,7 @@ export default function MenuPage() {
             <Row gutter={[20, 24]} className="product-grid">
               {productData.content.map((product) => (
                 <Col xs={24} sm={12} md={8} lg={6} key={product.id}>
+                  <Link href={`/products/${product.id}`} className="product-detail-link">
                   <Card
                     hoverable
                     className="product-card"
@@ -220,6 +222,7 @@ export default function MenuPage() {
                       <span className="product-card-action">Xem chi tiết</span>
                     </div>
                   </Card>
+                  </Link>
                 </Col>
               ))}
             </Row>

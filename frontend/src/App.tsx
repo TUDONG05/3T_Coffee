@@ -9,6 +9,7 @@ import type { AuthView } from './pages/AuthPage'
 import AccountPage from './pages/AccountPage'
 const CustomersPage = lazy(() => import('./pages/CustomersPage'))
 const MenuPage = lazy(() => import('./pages/MenuPage'))
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
 
 function Brand() {
   return <Link className="brand" href="/" aria-label="3T Coffee - Trang chủ"><span className="brand-symbol"><img src="/images/logo.png" alt="Logo 3T Coffee" width={84} height={56}/></span><span className="sr-only">3T Coffee</span></Link>
@@ -47,6 +48,7 @@ function Application() {
   const { session, logout, getGeneration } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
   const isPrivate = path.startsWith('/account') || path.startsWith('/admin')
+  const productMatch = /^\/products\/([1-9]\d*)$/.exec(path)
   const view = path.slice(1)
   const isAuth = ['login', 'register', 'forgot-password', 'reset-password'].includes(view)
 
@@ -62,7 +64,7 @@ function Application() {
       '/account/password': 'Đổi mật khẩu',
       '/admin/customers': 'Tài khoản khách hàng'
     }
-    document.title = `${titles[path] ?? 'Không tìm thấy trang'} | 3T Coffee`
+    document.title = `${(productMatch ? 'Chi tiết sản phẩm' : titles[path]) ?? 'Không tìm thấy trang'} | 3T Coffee`
     document.getElementById('page-title')?.focus({ preventScroll: true })
   }, [path])
 
@@ -81,11 +83,12 @@ function Application() {
   else if (isAuth) page = <><LandingPage dialogOpen/><AuthPage key={route} view={view as AuthView}/></>
   else if (path === '/') page = <LandingPage/>
   else if (path === '/menu') page = <MenuPage/>
+  else if (productMatch) page = <ProductDetailPage key={productMatch[1]} id={productMatch[1]}/>
   else if (path === '/account' || path === '/account/password' || path === '/admin/customers') {
     page = <AccountLayout path={path} onLogout={signOut} pending={loggingOut}>{path === '/admin/customers' ? session?.user.roles.includes('ADMIN') ? <CustomersPage/> : <div className="content-card forbidden"><Icon name="shield" size={40}/><h1 id="page-title" tabIndex={-1}>Bạn chưa có quyền truy cập</h1><p>Trang này dành cho quản trị viên.</p><Button type="primary" href="/account">Về tài khoản của tôi</Button></div> : <AccountPage key={path} password={path.endsWith('/password')}/>}</AccountLayout>
   } else page = <main id="main-content" className="empty-state not-found"><Icon name="cup" size={48}/><h1 id="page-title" tabIndex={-1}>Chưa tìm thấy góc này.</h1><p>Trang bạn đang tìm không tồn tại hoặc đã được chuyển đi.</p><Button type="primary" href={session ? '/account' : '/login'}>Quay về trang tài khoản</Button></main>
 
-  return <div className="app-shell"><a className="skip-link" href="#main-content">Đến nội dung chính</a><header className="site-header"><div className="header-inner"><div className="header-left"><Brand/><nav className="primary-nav" aria-label="Điều hướng chính"><Link href="/" className={path === '/' ? 'active' : ''}>Trang chủ</Link><Link href="/menu" className={path === '/menu' ? 'active' : ''}>Thực đơn</Link></nav></div><nav className="header-nav" aria-label="Tài khoản">{session ? <Link className="header-account" href="/account"><Icon name="user" size={17}/><span>{session.user.fullName}</span></Link> : <><Link href="/login" className={path === '/login' ? 'active' : ''}>Đăng nhập</Link><Link href="/register" className={path === '/register' ? 'active' : ''}>Tạo tài khoản</Link></>}</nav></div></header>
+  return <div className="app-shell"><a className="skip-link" href="#main-content">Đến nội dung chính</a><header className="site-header"><div className="header-inner"><div className="header-left"><Brand/><nav className="primary-nav" aria-label="Điều hướng chính"><Link href="/" className={path === '/' ? 'active' : ''}>Trang chủ</Link><Link href="/menu" className={path === '/menu' || productMatch ? 'active' : ''}>Thực đơn</Link></nav></div><nav className="header-nav" aria-label="Tài khoản">{session ? <Link className="header-account" href="/account"><Icon name="user" size={17}/><span>{session.user.fullName}</span></Link> : <><Link href="/login" className={path === '/login' ? 'active' : ''}>Đăng nhập</Link><Link href="/register" className={path === '/register' ? 'active' : ''}>Tạo tài khoản</Link></>}</nav></div></header>
     <Suspense fallback={<div className="loading-state" role="status"><Spin/>Đang tải trang…</div>}>{page}</Suspense><footer className="site-footer"><span>© {new Date().getFullYear()} 3T Coffee</span></footer></div>
 }
 

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -41,6 +42,21 @@ class CatalogApplicationTests {
 
         Response prodRes = get("/api/products");
         assertThat(prodRes.status()).isEqualTo(200);
+    }
+
+    @Test
+    @Sql(statements = {
+        "INSERT INTO categories (id, name, slug, display_order) VALUES (9001, 'Coffee', 'detail-test', 1)",
+        "INSERT INTO products (id, category_id, name, slug, description, price, available, display_order, created_at, updated_at) VALUES (9001, 9001, 'Detail Coffee', 'detail-coffee', 'Fresh coffee', 25000, true, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        "INSERT INTO products (id, category_id, name, slug, price, available, display_order, created_at, updated_at) VALUES (9002, 9001, 'Hidden Coffee', 'hidden-coffee', 25000, false, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void productDetailIsPublicButMissingAndHiddenProductsAreNotExposed() throws Exception {
+        Response detail = get("/api/products/9001");
+        assertThat(detail.status()).isEqualTo(200);
+        assertThat(detail.body()).contains("\"name\":\"Detail Coffee\"", "\"categoryName\":\"Coffee\"", "\"price\":25000");
+        assertThat(get("/api/products/999999").status()).isEqualTo(404);
+        assertThat(get("/api/products/9002").status()).isEqualTo(404);
+        assertThat(post("/api/products/9001", "{}").status()).isEqualTo(403);
     }
 
     @Test

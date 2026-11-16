@@ -1615,6 +1615,10 @@ h2 {
   text-align: center;
 }
 
+.product-detail-link { display: block; height: 100%; color: inherit; text-decoration: none; }
+.product-detail-link:hover { color: inherit; }
+.product-detail-link:focus-visible { outline: 3px solid #9b2929; outline-offset: 5px; }
+
 .menu-pagination {
   margin-top: 48px;
   display: flex;

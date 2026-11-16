@@ -3,6 +3,7 @@ package threet.coffee.catalog.controller;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 import threet.coffee.catalog.dto.CatalogDtos.CategoryDto;
+import threet.coffee.catalog.dto.CatalogDtos.ProductDto;
 import threet.coffee.catalog.dto.CatalogDtos.ProductPageResponse;
 import threet.coffee.catalog.service.CatalogService;
 
@@ -19,6 +20,11 @@ public class CatalogController {
     @GetMapping("/categories")
     public List<CategoryDto> categories() {
         return catalogService.listCategories();
+    }
+
+    @GetMapping("/products/{id}")
+    public ProductDto productDetail(@PathVariable("id") long id) {
+        return catalogService.getProductById(id);
     }
 
     @GetMapping("/products")

@@ -1,5 +1,6 @@
 package threet.coffee.catalog.config;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -13,9 +14,10 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/actuator/health", "/actuator/health/**",
-                                "/api/categories", "/api/products").permitAll()
+                                "/api/categories", "/api/products", "/api/products/*").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }

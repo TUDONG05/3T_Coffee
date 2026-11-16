@@ -5,6 +5,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import threet.coffee.catalog.dto.CatalogDtos.CategoryDto;
 import threet.coffee.catalog.dto.CatalogDtos.ProductDto;
@@ -56,6 +58,15 @@ public class CatalogService {
                 result.getSize(),
                 result.getTotalPages()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDto getProductById(long id) {
+        Product product = productRepo.findById(id)
+                .filter(Product::isAvailable)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found"));
+        return toDto(product);
     }
 
     private static ProductDto toDto(Product p) {
