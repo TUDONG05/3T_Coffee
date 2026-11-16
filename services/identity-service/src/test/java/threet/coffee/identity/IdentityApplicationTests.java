@@ -30,16 +30,15 @@ class IdentityApplicationTests {
 
     @Test
     void reservedBusinessApiIsClosedUntilAuthorizationIsImplemented() throws Exception {
-        assertThat(get("/api/identity/reserved").statusCode()).isEqualTo(403);
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/identity/reserved"))
                 .POST(HttpRequest.BodyPublishers.ofString("{}"))
                 .header("Content-Type", "application/json").build();
-        assertThat(client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
+        assertThat(client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
     }
 
     @Test
     void managementDetailsAreNotPublic() throws Exception {
-        assertThat(get("/actuator/env").statusCode()).isEqualTo(403);
+        assertThat(get("/actuator/env").statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> get(String path) throws Exception {

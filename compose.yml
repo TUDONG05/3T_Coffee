@@ -59,9 +59,21 @@ services:
         SERVICE: identity-service
     environment:
       SERVER_PORT: 8081
-      DB_URL: jdbc:mysql://identity-db:3306/coffee_identity?connectionTimeZone=UTC
+      DB_URL: jdbc:mysql://identity-db:3306/3t_coffee?connectionTimeZone=UTC
       DB_USERNAME: identity_app
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-false}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_ALLOWED_HOSTNAMES: ${TURNSTILE_ALLOWED_HOSTNAMES:-}
       DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}
+      PASSWORD_RESET_BASE_URL: ${PASSWORD_RESET_BASE_URL:-http://localhost:5173/reset-password}
+      SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     depends_on:
       identity-db:
         condition: service_healthy
@@ -70,7 +82,7 @@ services:
     <<: *mysql
     networks: [identity-net]
     environment:
-      MYSQL_DATABASE: coffee_identity
+      MYSQL_DATABASE: 3t_coffee
       MYSQL_USER: identity_app
       MYSQL_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${IDENTITY_DB_ROOT_PASSWORD:?Set IDENTITY_DB_ROOT_PASSWORD in .env}

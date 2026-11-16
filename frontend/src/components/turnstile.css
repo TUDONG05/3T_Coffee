@@ -1,0 +1,5 @@
+.turnstile-challenge { margin: 20px 0 24px; min-width: 0; }
+.turnstile-widget { min-width: 0; }
+.turnstile-loading { display: flex; align-items: center; gap: 10px; color: #737373; font-size: 13px; }
+.turnstile-error p { color: #b42335; font-size: 13px; margin: 10px 0 0; }
+.turnstile-error .ant-btn { height: auto; padding: 4px 0; }
