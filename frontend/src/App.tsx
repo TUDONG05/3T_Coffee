@@ -17,6 +17,7 @@ const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'))
 const AdminOrdersPage = lazy(() => import('./pages/AdminOrdersPage'))
 const OrdersPage = lazy(() => import('./pages/OrdersPage'))
 const MenuPage = lazy(() => import('./pages/MenuPage'))
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
 
 function Brand() {
   return (
@@ -174,7 +175,8 @@ function Application() {
   const route = useRoute()
   const path = route.split('?')[0].replace(/\/$/, '') || '/'
   const { session, logout, getGeneration } = useAuth()
-  const { totalCount, setIsCartOpen } = useCart()
+  const { items, setIsCartOpen } = useCart()
+  const productCount = new Set(items.map(item => item.productId)).size
   const [loggingOut, setLoggingOut] = useState(false)
   const isPrivate = path.startsWith('/account') || path.startsWith('/admin')
   const view = path.slice(1)
@@ -196,7 +198,7 @@ function Application() {
       '/admin/categories': 'Quản lý danh mục',
       '/admin/customers': 'Tài khoản khách hàng',
     }
-    document.title = `${titles[path] ?? 'Không tìm thấy trang'} | 3T Coffee`
+    document.title = `${(/^\/products\/[1-9]\d*$/.test(path) ? 'Chi tiết sản phẩm' : titles[path]) ?? 'Không tìm thấy trang'} | 3T Coffee`
     document.getElementById('page-title')?.focus({ preventScroll: true })
   }, [path])
 
@@ -220,6 +222,8 @@ function Application() {
     page = <LandingPage />
   } else if (path === '/menu') {
     page = <MenuPage />
+  } else if (/^\/products\/[1-9]\d*$/.test(path) && Number.isSafeInteger(Number(path.split('/')[2]))) {
+    page = <ProductDetailPage key={path} id={Number(path.split('/')[2])}/>
   } else if (
     path === '/account' ||
     path === '/account/orders' ||
@@ -274,7 +278,7 @@ function Application() {
             <Brand />
             <nav className="primary-nav" aria-label="Điều hướng chính">
               <Link href="/" className={path === '/' ? 'active' : ''}>Trang chủ</Link>
-              <Link href="/menu" className={path === '/menu' ? 'active' : ''}>Thực đơn</Link>
+              <Link href="/menu" className={path === '/menu' || path.startsWith('/products/') ? 'active' : ''}>Thực đơn</Link>
             </nav>
           </div>
 
@@ -284,7 +288,7 @@ function Application() {
               onClick={() => setIsCartOpen(true)}
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px' }}
             >
-              <Badge count={totalCount} size="small" offset={[2, -2]} style={{ backgroundColor: '#b3261e' }}>
+              <Badge count={productCount} size="small" offset={[2, -2]} style={{ backgroundColor: '#b3261e' }}>
                 <ShoppingCartOutlined style={{ fontSize: 20, color: '#333' }} />
               </Badge>
               <span style={{ fontSize: 14, fontWeight: 500 }}>Giỏ hàng</span>

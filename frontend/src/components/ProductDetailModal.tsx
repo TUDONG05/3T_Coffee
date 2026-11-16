@@ -9,25 +9,26 @@ import {
   List,
   Modal,
   Rate,
-  Space,
   Spin,
   Tag,
   message,
 } from 'antd'
-import { ShoppingCartOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { MinusOutlined, PlusOutlined, ShoppingCartOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Notice, getError } from './ui'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { navigate } from './navigation'
 import type { Product, ProductDetail, Review, ReviewPage } from '../types'
+import './product-detail-modal.css'
 
 interface ProductDetailModalProps {
   productId: number | null
   onClose: () => void
   onOrderNow?: (product: Product) => void
+  standalone?: boolean
 }
 
-export default function ProductDetailModal({ productId, onClose, onOrderNow }: ProductDetailModalProps) {
+export default function ProductDetailModal({ productId, onClose, onOrderNow, standalone = false }: ProductDetailModalProps) {
   const { api, session } = useAuth()
   const { addToCart, setIsCartOpen } = useCart()
   const [product, setProduct] = useState<ProductDetail | null>(null)
@@ -45,6 +46,16 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [reviewSuccess, setReviewSuccess] = useState<string>('')
   const [reviewError, setReviewError] = useState<string>('')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => {
+    if (!standalone || !product || loading) return
+    document.title = `${product.name} | 3T Coffee`
+    document.getElementById('product-detail-title')?.focus({ preventScroll: true })
+  }, [standalone, product, loading])
+
+  const ProductHeading = standalone ? 'h1' : 'h2'
 
   useEffect(() => {
     if (!productId) {
@@ -58,6 +69,10 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
     setError('')
     setReviewSuccess('')
     setReviewError('')
+    setReviewOpen(false)
+    setImageFailed(false)
+    setComment('')
+    setRating(5)
     setQuantity(1)
     setOptions('')
 
@@ -87,13 +102,13 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
     if (!product) return
     addToCart(product, quantity, options.trim() || undefined)
     message.success(`Đã thêm ${quantity} × ${product.name} vào giỏ hàng!`)
-    onClose()
+    if (!standalone) onClose()
   }
 
   function handleDirectOrder() {
     if (!product) return
     addToCart(product, quantity, options.trim() || undefined)
-    onClose()
+    if (!standalone) onClose()
     if (onOrderNow) {
       onOrderNow(product)
     } else {
@@ -139,17 +154,7 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
     }
   }
 
-  return (
-    <Modal
-      open={productId !== null}
-      onCancel={onClose}
-      footer={null}
-      width={720}
-      centered
-      destroyOnHidden
-      className="product-detail-modal"
-    >
-      {loading ? (
+  const content = loading ? (
         <div style={{ textAlign: 'center', padding: '40px 0' }}>
           <Spin size="large" />
           <p style={{ marginTop: 12 }}>Đang tải thông tin món…</p>
@@ -162,60 +167,73 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
         <Empty description="Không tìm thấy thông tin sản phẩm" />
       ) : (
         <div className="product-detail-content">
-          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: 20 }}>
+          <div className="product-modal-overview">
             {/* Image */}
-            <div style={{ width: 220, height: 220, borderRadius: 12, overflow: 'hidden', background: '#f8f8f8', flexShrink: 0 }}>
-              {product.imageUrl ? (
+            <div className="product-modal-image">
+              {product.imageUrl && !imageFailed ? (
                 <img
                   src={product.imageUrl}
                   alt={product.name}
+                  onError={() => setImageFailed(true)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               ) : (
                 <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#e0dedb', color: '#666' }}>
-                  <span>Tu’s Coffee</span>
+                  <span>3T Coffee</span>
                 </div>
               )}
             </div>
 
             {/* Info */}
-            <div style={{ flex: 1, minWidth: 260 }}>
+            <div className="product-modal-info">
               <Tag color="volcano" style={{ marginBottom: 8 }}>{product.categoryName}</Tag>
-              <h2 style={{ margin: '0 0 8px 0', fontSize: 24, fontWeight: 700 }}>{product.name}</h2>
-              <div style={{ fontSize: 22, color: '#b3261e', fontWeight: 700, marginBottom: 12 }}>
+              <ProductHeading id="product-detail-title" tabIndex={-1}>{product.name}</ProductHeading>
+              <div className="product-modal-price">
                 {product.price.toLocaleString('vi-VN')} đ
               </div>
 
               {/* Rating score */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              <div className="product-modal-rating">
+                {product.totalReviews > 0 ? <>
                 <Rate disabled allowHalf value={product.averageRating} style={{ color: '#faad14', fontSize: 16 }} />
                 <span style={{ fontWeight: 600 }}>{product.averageRating > 0 ? `${product.averageRating} / 5` : 'Chưa có đánh giá'}</span>
                 <span style={{ color: '#888' }}>({product.totalReviews} lượt đánh giá)</span>
+                </> : <span>Chưa có đánh giá</span>}
               </div>
 
-              <p style={{ color: '#555', lineHeight: 1.6, marginBottom: 16 }}>
+              <p className="product-modal-description">
                 {product.description || 'Hương vị cà phê nguyên chất, thơm lừng đặc trưng của 3T Coffee.'}
               </p>
 
               {product.available ? (
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                    <span style={{ fontSize: 13, color: '#666' }}>Số lượng:</span>
+                  <div className="product-modal-quantity-row">
+                    <label htmlFor="product-modal-quantity">Số lượng</label>
+                    <div className="product-modal-quantity">
+                    <Button aria-label="Giảm số lượng" icon={<MinusOutlined/>} disabled={quantity <= 1} onClick={() => setQuantity(value => Math.max(1, value - 1))}/>
                     <InputNumber
+                      id="product-modal-quantity"
                       min={1}
                       max={99}
+                      precision={0}
+                      controls={false}
                       value={quantity}
                       onChange={(val) => setQuantity(val || 1)}
                     />
+                    <Button aria-label="Tăng số lượng" icon={<PlusOutlined/>} disabled={quantity >= 99} onClick={() => setQuantity(value => Math.min(99, value + 1))}/>
+                    </div>
+                  </div>
+                  <div className="product-modal-note">
+                    <label htmlFor="product-modal-note">Ghi chú</label>
                     <Input
+                      id="product-modal-note"
                       placeholder="Ghi chú (ít đá, ít đường…)"
                       value={options}
                       onChange={(e) => setOptions(e.target.value)}
-                      style={{ maxWidth: 200 }}
                     />
                   </div>
 
-                  <Space>
+                  <div className="product-modal-actions">
                     <Button
                       icon={<ShoppingCartOutlined />}
                       size="large"
@@ -230,9 +248,9 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
                       style={{ background: '#b3261e', borderColor: '#b3261e' }}
                       onClick={handleDirectOrder}
                     >
-                      Đặt ngay
+                      Mua ngay
                     </Button>
-                  </Space>
+                  </div>
                 </div>
               ) : (
                 <Tag color="default" style={{ fontSize: 13, padding: '4px 8px' }}>
@@ -246,28 +264,33 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
 
           {/* Reviews Section */}
           <div className="product-reviews-section">
-            <h3 style={{ fontSize: 18, marginBottom: 12 }}>Đánh giá từ khách hàng</h3>
+            <div className="product-modal-review-heading">
+              <h3>Đánh giá từ khách hàng</h3>
+              <Button aria-expanded={reviewOpen} aria-controls="product-modal-review-form" disabled={submitting} onClick={() => setReviewOpen(value => !value)}>{reviewOpen ? 'Thu gọn' : 'Viết đánh giá'}</Button>
+            </div>
 
             {/* Review form */}
-            <div style={{ background: '#fcfcfc', border: '1px solid #eee', borderRadius: 8, padding: 16, marginBottom: 20 }}>
+            {reviewOpen && <div id="product-modal-review-form" className="product-modal-review-form">
               {session ? (
                 <div>
                   <h4 style={{ margin: '0 0 8px 0' }}>Gửi cảm nhận của bạn</h4>
                   <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span>Đánh giá:</span>
-                    <Rate value={rating} onChange={setRating} style={{ color: '#faad14' }} />
+                    <Rate value={rating} disabled={submitting} onChange={setRating} style={{ color: '#faad14' }} />
                   </div>
                   <Input.TextArea
                     rows={3}
                     placeholder="Món này hương vị thế nào? Độ ngọt, độ đậm, đá đã vừa ý bạn chưa?"
                     value={comment}
+                    aria-label="Nhận xét về sản phẩm"
+                    disabled={submitting}
                     onChange={(e) => setComment(e.target.value)}
                     maxLength={1000}
                     showCount
                   />
                   {reviewError && <Notice kind="error">{reviewError}</Notice>}
                   {reviewSuccess && <Notice kind="success">{reviewSuccess}</Notice>}
-                  <div style={{ marginTop: 12, textAlign: 'right' }}>
+                  <div style={{ marginTop: 28, textAlign: 'right' }}>
                     <Button
                       type="primary"
                       loading={submitting}
@@ -295,13 +318,13 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
                   </Button>
                 </div>
               )}
-            </div>
+            </div>}
 
             {/* Reviews list */}
             {reviews.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Chưa có đánh giá nào cho món này. Hãy là người đầu tiên thưởng thức và chia sẻ!"
+                description="Chưa có đánh giá"
               />
             ) : (
               <List
@@ -332,7 +355,18 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow }: P
             )}
           </div>
         </div>
-      )}
-    </Modal>
+      )
+
+  return standalone ? <section className="product-detail-standalone">{content}</section> : (
+    <Modal
+      open={productId !== null}
+      onCancel={onClose}
+      footer={null}
+      width={860}
+      title={<span className="sr-only">Chi tiết sản phẩm</span>}
+      centered
+      destroyOnHidden
+      className="product-detail-modal"
+    >{content}</Modal>
   )
 }

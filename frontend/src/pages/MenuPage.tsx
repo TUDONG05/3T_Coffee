@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Card, Col, Empty, Input, Pagination, Row, Select, Spin } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
-import ProductDetailModal from '../components/ProductDetailModal'
+import { Link } from '../components/navigation'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import type { Category, ProductPage } from '../types'
+import '../components/product-detail-modal.css'
 
 const PAGE_SIZE = 12
 
@@ -20,7 +21,6 @@ export default function MenuPage() {
   const [productData, setProductData] = useState<ProductPage | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string>('')
-  const [detailProductId, setDetailProductId] = useState<number | null>(null)
 
   // Load categories once
   useEffect(() => {
@@ -183,10 +183,10 @@ export default function MenuPage() {
             <Row gutter={[20, 24]} className="product-grid">
               {productData.content.map((product) => (
                 <Col xs={24} sm={12} md={8} lg={6} key={product.id}>
+                  <Link href={`/products/${product.id}`} className="product-card-link" aria-label={`Xem chi tiết ${product.name}`}>
                   <Card
                     hoverable
                     className="product-card"
-                    onClick={() => setDetailProductId(product.id)}
                     styles={{ body: { padding: '16px 18px 20px' } }}
                     cover={
                       <div className="product-card-cover">
@@ -223,6 +223,7 @@ export default function MenuPage() {
                       <span className="product-card-action">Xem chi tiết</span>
                     </div>
                   </Card>
+                  </Link>
                 </Col>
               ))}
             </Row>
@@ -246,10 +247,6 @@ export default function MenuPage() {
         )}
       </div>
 
-      <ProductDetailModal
-        productId={detailProductId}
-        onClose={() => setDetailProductId(null)}
-      />
     </main>
   )
 }
