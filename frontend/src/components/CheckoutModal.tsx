@@ -39,7 +39,7 @@ export default function CheckoutModal({
   onOrderSuccess,
 }: CheckoutModalProps) {
   const { session, api } = useAuth()
-  const { clearCart } = useCart()
+  const { removeFromCart } = useCart()
   const [form] = Form.useForm()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -58,7 +58,7 @@ export default function CheckoutModal({
   }, [open, session, form])
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  const shippingFee = subtotal >= 200000 ? 0 : 15000
+  const shippingFee = items.length === 0 || subtotal >= 200000 ? 0 : 15000
   const totalAmount = subtotal + shippingFee
 
   async function handleSubmit(values: {
@@ -99,7 +99,7 @@ export default function CheckoutModal({
         body: orderPayload,
       })
 
-      clearCart()
+      items.forEach(item => removeFromCart(item.productId, item.options))
       onClose()
       onOrderSuccess(order)
     } catch (err) {

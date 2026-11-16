@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CartItem, Product, ProductDetail } from '../types'
+import { changeCartQuantity, removeCartItem } from '../services/cart'
 
 interface CartContextType {
   items: CartItem[]
   addToCart: (product: Product | ProductDetail, quantity?: number, options?: string) => void
-  removeFromCart: (productId: number) => void
-  updateQuantity: (productId: number, quantity: number) => void
+  removeFromCart: (productId: number, options?: string) => void
+  updateQuantity: (productId: number, quantity: number, options?: string) => void
   clearCart: () => void
   totalCount: number
   subtotal: number
@@ -41,11 +42,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items])
 
   function addToCart(product: Product | ProductDetail, quantity = 1, options = '') {
+    if (!product.available || !Number.isInteger(quantity) || quantity < 1) return
+    options = options.trim()
+    quantity = Math.min(quantity, 99)
     setItems((prev) => {
-      const idx = prev.findIndex((i) => i.productId === product.id && i.options === options)
+      const idx = prev.findIndex((i) => i.productId === product.id && (i.options || '') === options)
       if (idx >= 0) {
         const copy = [...prev]
-        copy[idx] = { ...copy[idx], quantity: copy[idx].quantity + quantity }
+        copy[idx] = { ...copy[idx], quantity: Math.min(99, copy[idx].quantity + quantity) }
         return copy
       }
       return [
@@ -63,18 +67,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })
   }
 
-  function removeFromCart(productId: number) {
-    setItems((prev) => prev.filter((i) => i.productId !== productId))
+  function removeFromCart(productId: number, options = '') {
+    setItems(prev => removeCartItem(prev, productId, options))
   }
 
-  function updateQuantity(productId: number, quantity: number) {
-    if (quantity <= 0) {
-      removeFromCart(productId)
-      return
-    }
-    setItems((prev) =>
-      prev.map((i) => (i.productId === productId ? { ...i, quantity } : i))
-    )
+  function updateQuantity(productId: number, quantity: number, options = '') {
+    setItems(prev => changeCartQuantity(prev, productId, quantity, options))
   }
 
   function clearCart() {

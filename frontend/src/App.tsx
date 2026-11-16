@@ -4,7 +4,6 @@ import { Avatar, Badge, Button, Spin } from 'antd'
 import { ShoppingCartOutlined } from '@ant-design/icons'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { CartProvider, useCart } from './context/CartContext'
-import CartDrawer from './components/CartDrawer'
 import { Icon } from './components/ui'
 import { Link, Redirect, navigate, useRoute } from './components/navigation'
 import AuthPage from './pages/AuthPage'
@@ -17,6 +16,7 @@ const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'))
 const AdminOrdersPage = lazy(() => import('./pages/AdminOrdersPage'))
 const OrdersPage = lazy(() => import('./pages/OrdersPage'))
 const MenuPage = lazy(() => import('./pages/MenuPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
 
 function Brand() {
@@ -175,7 +175,7 @@ function Application() {
   const route = useRoute()
   const path = route.split('?')[0].replace(/\/$/, '') || '/'
   const { session, logout, getGeneration } = useAuth()
-  const { items, setIsCartOpen } = useCart()
+  const { items, isCartOpen, setIsCartOpen } = useCart()
   const productCount = new Set(items.map(item => item.productId)).size
   const [loggingOut, setLoggingOut] = useState(false)
   const isPrivate = path.startsWith('/account') || path.startsWith('/admin')
@@ -183,9 +183,17 @@ function Application() {
   const isAuth = ['login', 'register', 'forgot-password', 'reset-password'].includes(view)
 
   useEffect(() => {
+    if (isCartOpen) {
+      setIsCartOpen(false)
+      navigate('/cart')
+    }
+  }, [isCartOpen, setIsCartOpen])
+
+  useEffect(() => {
     const titles: Record<string, string> = {
       '/': 'Trang chủ',
       '/menu': 'Thực đơn',
+      '/cart': 'Giỏ hàng',
       '/login': 'Đăng nhập',
       '/register': 'Đăng ký',
       '/forgot-password': 'Quên mật khẩu',
@@ -222,6 +230,8 @@ function Application() {
     page = <LandingPage />
   } else if (path === '/menu') {
     page = <MenuPage />
+  } else if (path === '/cart') {
+    page = <CartPage />
   } else if (/^\/products\/[1-9]\d*$/.test(path) && Number.isSafeInteger(Number(path.split('/')[2]))) {
     page = <ProductDetailPage key={path} id={Number(path.split('/')[2])}/>
   } else if (
@@ -285,7 +295,7 @@ function Application() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <Button
               type="text"
-              onClick={() => setIsCartOpen(true)}
+              onClick={() => navigate('/cart')}
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px' }}
             >
               <Badge count={productCount} size="small" offset={[2, -2]} style={{ backgroundColor: '#b3261e' }}>
@@ -315,7 +325,6 @@ function Application() {
         {page}
       </Suspense>
 
-      <CartDrawer />
 
       <footer className="site-footer">
         <span>© {new Date().getFullYear()} 3T Coffee</span>
