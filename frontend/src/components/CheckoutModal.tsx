@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -39,9 +39,10 @@ export default function CheckoutModal({
   onOrderSuccess,
 }: CheckoutModalProps) {
   const { session, api } = useAuth()
-  const { removeFromCart } = useCart()
+  const { consumeOrder, refreshCart } = useCart()
   const [form] = Form.useForm()
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const [error, setError] = useState('')
 
   // Pre-fill user data when modal opens
@@ -68,15 +69,24 @@ export default function CheckoutModal({
     notes?: string
     paymentMethod: string
   }) {
+    if (submittingRef.current) return
     if (!items.length) {
       setError('Giỏ hàng đang trống.')
       return
     }
 
+    submittingRef.current = true
     setSubmitting(true)
     setError('')
 
     try {
+      const latest = await refreshCart()
+      for (const item of items) {
+        const current = latest.find(value => value.id === item.id)
+        if (!current || current.available === false || current.quantity !== item.quantity || current.price !== item.price) {
+          throw new Error('Sản phẩm, giá hoặc số lượng đã thay đổi. Vui lòng kiểm tra giỏ hàng và xác nhận lại.')
+        }
+      }
       const orderPayload = {
         customerName: values.customerName.trim(),
         customerPhone: values.customerPhone.trim(),
@@ -99,12 +109,13 @@ export default function CheckoutModal({
         body: orderPayload,
       })
 
-      items.forEach(item => removeFromCart(item.productId, item.options))
+      await consumeOrder(order.id)
       onClose()
       onOrderSuccess(order)
     } catch (err) {
       setError(getError(err))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -112,7 +123,10 @@ export default function CheckoutModal({
   return (
     <Modal
       open={open}
-      onCancel={onClose}
+      onCancel={() => { if (!submittingRef.current) onClose() }}
+      closable={!submitting}
+      keyboard={!submitting}
+      maskClosable={!submitting}
       footer={null}
       width={680}
       centered

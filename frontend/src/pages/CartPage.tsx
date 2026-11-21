@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Checkbox, Empty, Tooltip } from 'antd'
+import { Button, Checkbox, Empty, Spin, Tooltip } from 'antd'
+import { Notice } from '../components/ui'
 import { ArrowLeftOutlined, ArrowRightOutlined, DeleteOutlined, EnvironmentOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons'
 import { Link, navigate } from '../components/navigation'
 import CheckoutModal from '../components/CheckoutModal'
@@ -21,12 +22,13 @@ function CartImage({ src, name }: { src: string | null, name: string }) {
 
 export default function CartPage() {
   const { session } = useAuth()
-  const { items, updateQuantity, removeFromCart } = useCart()
+  const { items, updateQuantity, removeFromCart, loading, pending, error } = useCart()
   const [unchecked, setUnchecked] = useState<Set<string>>(() => new Set())
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null)
   const { selectedItems, subtotal, shippingFee, totalAmount, productCount } = selectedCartSummary(items, unchecked)
-  const allSelected = items.length > 0 && selectedItems.length === items.length
+  const selectableCount = items.filter(item => item.available !== false).length
+  const allSelected = selectableCount > 0 && selectedItems.length === selectableCount
 
   function toggleItem(key: string, checked: boolean) {
     setUnchecked(previous => {
@@ -56,7 +58,8 @@ export default function CartPage() {
       <h1 id="page-title" tabIndex={-1}>Giỏ hàng</h1>
       <p>Kiểm tra và quản lý các sản phẩm trong giỏ hàng của bạn.</p>
     </header>
-    {items.length === 0 ? <div className="cart-empty">
+    {error && <Notice>{error} <Button type="link" onClick={() => location.reload()}>Tải lại giỏ hàng</Button></Notice>}
+    {!session ? <div className="cart-empty"><p>Đăng nhập để xem giỏ hàng đã lưu của bạn.</p><Link href="/login?next=/cart" className="cart-continue">Đăng nhập</Link></div> : loading ? <div className="cart-empty" role="status"><Spin/><p>Đang tải giỏ hàng…</p></div> : items.length === 0 && !error ? <div className="cart-empty">
       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Giỏ hàng của bạn đang trống"/>
       <Link href="/menu" className="cart-continue"><ArrowLeftOutlined/> Tiếp tục mua sắm</Link>
     </div> : <>
@@ -67,21 +70,21 @@ export default function CartPage() {
           <div className="cart-table-heading" aria-hidden="true"><span/><span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span><span>Thành tiền</span><span/></div>
           <ul className="cart-items">
             {items.map(item => <li className="cart-row" key={cartItemKey(item)}>
-              <Checkbox className="cart-item-check" checked={!unchecked.has(cartItemKey(item))} aria-label={`Chọn ${item.name}${item.options ? ` (${item.options})` : ''}`} onChange={event => toggleItem(cartItemKey(item), event.target.checked)}/>
+              <Checkbox className="cart-item-check" disabled={pending || item.available === false} checked={item.available !== false && !unchecked.has(cartItemKey(item))} aria-label={`Chọn ${item.name}${item.options ? ` (${item.options})` : ''}`} onChange={event => toggleItem(cartItemKey(item), event.target.checked)}/>
               <div className="cart-product">
                 <Link href={`/products/${item.productId}`} tabIndex={-1} aria-hidden="true"><CartImage src={item.imageUrl} name={item.name}/></Link>
                 <div><Link href={`/products/${item.productId}`} className="cart-product-name">{item.name}</Link>
-                  <p>{item.categoryName}</p>{item.options && <p className="cart-product-note">{item.options}</p>}
+                  <p>{item.categoryName}</p>{item.options && <p className="cart-product-note">{item.options}</p>}{item.available === false && <p role="status">Món đã ngừng phục vụ</p>}
                 </div>
               </div>
               <div className="cart-unit-price"><span className="cart-mobile-label">Đơn giá</span>{money(item.price)}</div>
               <div className="cart-quantity">
-                <Button type="text" size="small" icon={<MinusOutlined/>} aria-label={`Giảm số lượng ${item.name}`} disabled={item.quantity <= 1} onClick={() => updateQuantity(item.productId, item.quantity - 1, item.options)}/>
+                <Button type="text" size="small" icon={<MinusOutlined/>} aria-label={`Giảm số lượng ${item.name}`} disabled={pending || item.available === false || item.quantity <= 1} onClick={() => updateQuantity(item.productId, item.quantity - 1, item.options)}/>
                 <span aria-live="polite" aria-label={`Số lượng ${item.name}`}>{item.quantity}</span>
-                <Button type="text" size="small" icon={<PlusOutlined/>} aria-label={`Tăng số lượng ${item.name}`} disabled={item.quantity >= 99} onClick={() => updateQuantity(item.productId, item.quantity + 1, item.options)}/>
+                <Button type="text" size="small" icon={<PlusOutlined/>} aria-label={`Tăng số lượng ${item.name}`} disabled={pending || item.available === false || item.quantity >= 99} onClick={() => updateQuantity(item.productId, item.quantity + 1, item.options)}/>
               </div>
               <div className="cart-line-total"><span className="cart-mobile-label">Thành tiền</span>{money(item.price * item.quantity)}</div>
-              <Button className="cart-remove" type="text" icon={<DeleteOutlined/>} aria-label={`Xóa ${item.name}${item.options ? ` (${item.options})` : ''}`} onClick={() => { removeFromCart(item.productId, item.options); toggleItem(cartItemKey(item), true) }}/>
+              <Button className="cart-remove" disabled={pending} type="text" icon={<DeleteOutlined/>} aria-label={`Xóa ${item.name}${item.options ? ` (${item.options})` : ''}`} onClick={async () => { if (await removeFromCart(item.productId, item.options)) toggleItem(cartItemKey(item), true) }}/>
             </li>)}
           </ul>
           </div>
@@ -110,7 +113,7 @@ export default function CartPage() {
       </div>
       <div className="cart-bottom-actions">
         <Link href="/menu" className="cart-continue"><ArrowLeftOutlined/> Tiếp tục mua sắm</Link>
-        <Button type="primary" size="large" className="cart-checkout" disabled={!selectedItems.length} onClick={startCheckout} icon={<ArrowRightOutlined/>} iconPlacement="end">Tiến hành đặt hàng</Button>
+        <Button type="primary" size="large" className="cart-checkout" disabled={pending || !!error || !selectedItems.length} onClick={startCheckout} icon={<ArrowRightOutlined/>} iconPlacement="end">Tiến hành đặt hàng</Button>
       </div>
     </>}
     <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} items={selectedItems} onOrderSuccess={orderSuccess}/>

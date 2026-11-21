@@ -128,6 +128,9 @@ services:
       DB_URL: jdbc:mysql://cart-db:3306/coffee_cart?connectionTimeZone=UTC
       DB_USERNAME: cart_app
       DB_PASSWORD: ${CART_DB_PASSWORD:?Set CART_DB_PASSWORD in .env}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      ORDER_SERVICE_URL: http://order-service:8084
     depends_on:
       cart-db:
         condition: service_healthy

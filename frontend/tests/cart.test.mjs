@@ -5,6 +5,15 @@ import { cartItemKey, changeCartQuantity, removeCartItem, selectedCartSummary } 
 const product = { productId: 1, name: 'Cà phê', price: 25000, imageUrl: null, categoryName: 'Cà phê', quantity: 1 }
 const items = [product, { ...product, options: 'Ít đá', quantity: 2 }, { ...product, productId: 2 }]
 
+test('unavailable products remain removable but cannot be checked out or charged', () => {
+  const result = selectedCartSummary([{ ...product, available: false }, { ...product, productId: 2 }], new Set())
+  assert.equal(result.selectedItems.length, 1)
+  assert.equal(result.selectedItems[0].productId, 2)
+  assert.equal(result.subtotal, 25000)
+  assert.equal(result.productCount, 1)
+  assert.equal(selectedCartSummary([{ ...product, available: false }], new Set()).totalAmount, 0)
+})
+
 test('chỉ tính tiền dòng được chọn, đếm loại sản phẩm thay vì số lượng', () => {
   const result = selectedCartSummary(items, new Set([cartItemKey(items[2])]))
   assert.equal(result.productCount, 1)

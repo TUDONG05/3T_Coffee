@@ -5,7 +5,7 @@ export function cartItemKey(item: Pick<CartItem, 'productId' | 'options'>) {
 }
 
 export function selectedCartSummary(items: CartItem[], unchecked: ReadonlySet<string>) {
-  const selectedItems = items.filter(item => !unchecked.has(cartItemKey(item)))
+  const selectedItems = items.filter(item => item.available !== false && !unchecked.has(cartItemKey(item)))
   const subtotal = selectedItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const shippingFee = selectedItems.length === 0 || subtotal >= 200000 ? 0 : 15000
   return { selectedItems, subtotal, shippingFee, totalAmount: subtotal + shippingFee,
