@@ -25,7 +25,7 @@ public class OrderItem {
     @Column(name = "product_id", nullable = false)
     private Long productId;
 
-    @Column(name = "product_name", nullable = false, length = 150)
+    @Column(name = "product_name", nullable = false, length = 200)
     private String productName;
 
     @Column(name = "product_image", length = 500)
@@ -43,7 +43,7 @@ public class OrderItem {
     @Column(name = "subtotal", nullable = false)
     private Long subtotal;
 
-    @Column(name = "options", length = 255)
+    @Column(name = "options", length = 500)
     private String options;
 
     public OrderItem() {

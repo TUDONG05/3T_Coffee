@@ -1,238 +1,154 @@
-import { useEffect, useState } from 'react'
-import {
-  Button,
-  Card,
-  Collapse,
-  Empty,
-  Pagination,
-  Spin,
-  Tag,
-  Typography,
-} from 'antd'
-import {
-  QrcodeOutlined,
-  ShoppingOutlined,
-} from '@ant-design/icons'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Button, Empty, Input, Pagination, Select, Spin } from 'antd'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
+import { Link } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
+import { useOrderHistory } from '../hooks/useOrderHistory'
+import { canPayOrder, ORDER_CREATED_EVENT, ORDER_STATUSES } from '../services/orders'
+import OrderHistoryCard from '../components/orders/OrderHistoryCard'
 import VietQRModal from '../components/VietQRModal'
-import type { Order, OrderPage } from '../types'
-
-const { Text, Title } = Typography
+import type { Order } from '../types'
+import './orders.css'
 
 export default function OrdersPage() {
-  const { api } = useAuth()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [orderData, setOrderData] = useState<OrderPage | null>(null)
+  const { api, session, getGeneration } = useAuth()
   const [page, setPage] = useState(0)
-
-  // QR Modal state
-  const [qrModalOpen, setQrModalOpen] = useState(false)
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
-
-  function loadOrders() {
-    setLoading(true)
-    setError('')
-    api.request<OrderPage>(`/orders/my?page=${page}&size=10`)
-      .then((res) => {
-        setOrderData(res)
-      })
-      .catch((err) => {
-        setError(getError(err))
-      })
-      .finally(() => {
-        setLoading(false)
-      })
-  }
-
+  const [pageSize, setPageSize] = useState(10)
+  const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const [input, setInput] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const { loading, data, error } = useOrderHistory({ page, size: pageSize, status, search }, attempt)
+  const [paymentOrder, setPaymentOrder] = useState<Order | null>(null)
+  const [paymentLoading, setPaymentLoading] = useState<number | null>(null)
+  const [paymentError, setPaymentError] = useState('')
+  const [cancelling, setCancelling] = useState<number | null>(null)
+  const [success, setSuccess] = useState('')
+  const paymentBusy = useRef(false)
+  const active = useRef(true)
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
+  useEffect(() => { if (data && page > 0 && page >= data.totalPages) setPage(Math.max(0, data.totalPages - 1)) }, [data, page])
   useEffect(() => {
-    loadOrders()
-  }, [api, page])
+    const created = (event: Event) => {
+      if ((event as CustomEvent<{ userId: number }>).detail.userId !== session?.user.id) return
+      setPage(0)
+      setStatus('')
+      setSearch('')
+      setInput('')
+      setAttempt(value => value + 1)
+    }
+    window.addEventListener(ORDER_CREATED_EVENT, created)
+    return () => window.removeEventListener(ORDER_CREATED_EVENT, created)
+  }, [session?.user.id])
 
-  function getStatusTag(status: string) {
-    switch (status) {
-      case 'PENDING':
-        return <Tag color="gold">Chờ xử lý</Tag>
-      case 'CONFIRMED':
-        return <Tag color="blue">Đã xác nhận</Tag>
-      case 'PREPARING':
-        return <Tag color="cyan">Đang pha chế</Tag>
-      case 'SHIPPING':
-        return <Tag color="orange">Đang giao hàng</Tag>
-      case 'COMPLETED':
-        return <Tag color="green">Hoàn thành</Tag>
-      case 'CANCELLED':
-        return <Tag color="red">Đã hủy</Tag>
-      default:
-        return <Tag>{status}</Tag>
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    setPage(0)
+    setSearch(input.trim())
+    setAttempt(value => value + 1)
+  }
+  function refresh() { setAttempt(value => value + 1) }
+
+  async function openPayment(order: Order) {
+    if (paymentBusy.current) return
+    paymentBusy.current = true
+    setPaymentLoading(order.id)
+    setPaymentError('')
+    const expected = getGeneration()
+    try {
+      const latest = await api.request<Order>(`/orders/${order.id}`)
+      if (!active.current || expected !== getGeneration()) return
+      if (!canPayOrder(latest)) { refresh(); throw new Error('Trạng thái đơn đã thay đổi. Vui lòng kiểm tra lại.') }
+      if (!latest.paymentInfo?.transactionCode || !latest.paymentInfo.vietqrUrl) throw new Error('Chưa tải được thông tin thanh toán. Vui lòng thử lại sau.')
+      setPaymentOrder(latest)
+    } catch (failure) {
+      if (active.current && expected === getGeneration()) setPaymentError(getError(failure))
+    } finally {
+      paymentBusy.current = false
+      if (active.current) setPaymentLoading(null)
     }
   }
 
-  function getPaymentStatusTag(status: string) {
-    if (status === 'PAID') {
-      return <Tag color="success">Đã thanh toán</Tag>
+  async function cancelOrder(order: Order) {
+    if (paymentBusy.current) return
+    paymentBusy.current = true
+    setCancelling(order.id)
+    setPaymentError('')
+    setSuccess('')
+    const expected = getGeneration()
+    try {
+      await api.request<Order>(`/orders/${order.id}/cancel`, { method: 'POST' })
+      if (!active.current || expected !== getGeneration()) return
+      setSuccess(`Đã hủy đơn ${order.orderCode}.`)
+      refresh()
+    } catch (failure) {
+      if (active.current && expected === getGeneration()) { setPaymentError(getError(failure)); refresh() }
+    } finally {
+      paymentBusy.current = false
+      if (active.current) setCancelling(null)
     }
-    return <Tag color="warning">Chưa thanh toán</Tag>
   }
 
-  function openPaymentModal(order: Order) {
-    setSelectedOrder(order)
-    setQrModalOpen(true)
-  }
-
-  return (
-    <div className="orders-page" style={{ padding: '0 4px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <Title level={3} style={{ margin: 0, fontWeight: 700 }}>Đơn hàng của tôi</Title>
-          <Text type="secondary">Theo dõi tiến độ và lịch sử đồ uống bạn đã đặt</Text>
-        </div>
-        <Button onClick={loadOrders} icon={<ShoppingOutlined />}>Làm mới</Button>
-      </div>
-
-      {error && <Notice kind="error">{error}</Notice>}
-
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px 0' }}>
-          <Spin size="large" />
-          <p style={{ marginTop: 12 }}>Đang tải danh sách đơn hàng…</p>
-        </div>
-      ) : !orderData || orderData.content.length === 0 ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Bạn chưa có đơn hàng nào tại 3T Coffee"
-        >
-          <Button type="primary" href="/menu" style={{ background: '#b3261e', borderColor: '#b3261e' }}>
-            Khám phá thực đơn
-          </Button>
-        </Empty>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {orderData.content.map((order) => {
-            const canPayVietQR = order.paymentMethod === 'VIETQR' && order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED'
-
-            return (
-              <Card
-                key={order.id}
-                style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}
-                styles={{ body: { padding: '20px 24px' } }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                      <strong style={{ fontSize: 16 }}>{order.orderCode}</strong>
-                      {getStatusTag(order.status)}
-                      {getPaymentStatusTag(order.paymentStatus)}
-                    </div>
-                    <Text type="secondary" style={{ fontSize: 13 }}>
-                      Đặt lúc: {new Date(order.createdAt).toLocaleString('vi-VN')}
-                    </Text>
-                  </div>
-
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#b3261e' }}>
-                      {order.totalAmount.toLocaleString('vi-VN')} đ
-                    </div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {order.paymentMethod === 'VIETQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt khi nhận hàng (COD)'}
-                    </Text>
-                  </div>
-                </div>
-
-                <div style={{ background: '#faf8f5', padding: '12px 16px', borderRadius: 8, marginBottom: 14 }}>
-                  <div style={{ fontSize: 13, marginBottom: 4 }}>
-                    <strong>Người nhận:</strong> {order.customerName} ({order.customerPhone})
-                  </div>
-                  <div style={{ fontSize: 13, marginBottom: 4 }}>
-                    <strong>Địa chỉ:</strong> {order.shippingAddress}
-                  </div>
-                  {order.notes && (
-                    <div style={{ fontSize: 13, color: '#666' }}>
-                      <strong>Ghi chú:</strong> {order.notes}
-                    </div>
-                  )}
-                </div>
-
-                {/* Items preview */}
-                <div style={{ marginBottom: 12 }}>
-                  <Collapse ghost size="small" items={[
-                    {
-                      key: 'items',
-                      label: (
-                        <span style={{ fontWeight: 600, color: '#555' }}>
-                          Chi tiết các món ({order.items.reduce((s, i) => s + i.quantity, 0)} món)
-                        </span>
-                      ),
-                      children: (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          {order.items.map((item) => (
-                            <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                              <span>
-                                {item.productName} <strong>× {item.quantity}</strong>
-                                {item.options ? <span style={{ color: '#888' }}> ({item.options})</span> : ''}
-                              </span>
-                              <span style={{ fontWeight: 600 }}>
-                                {item.subtotal.toLocaleString('vi-VN')} đ
-                              </span>
-                            </div>
-                          ))}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#888', paddingTop: 6, borderTop: '1px dashed #e8e8e8' }}>
-                            <span>Phí giao hàng:</span>
-                            <span>{order.shippingFee === 0 ? 'Miễn phí' : `${order.shippingFee.toLocaleString('vi-VN')} đ`}</span>
-                          </div>
-                        </div>
-                      ),
-                    },
-                  ]} />
-                </div>
-
-                {canPayVietQR && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8, borderTop: '1px solid #f0f0f0' }}>
-                    <Button
-                      type="primary"
-                      icon={<QrcodeOutlined />}
-                      style={{ background: '#b3261e', borderColor: '#b3261e' }}
-                      onClick={() => openPaymentModal(order)}
-                    >
-                      Tiến hành quét mã VietQR để thanh toán
-                    </Button>
-                  </div>
-                )}
-              </Card>
-            )
-          })}
-
-          {orderData.totalPages > 1 && (
-            <div style={{ textAlign: 'center', marginTop: 16 }}>
-              <Pagination
-                current={page + 1}
-                pageSize={10}
-                total={orderData.totalElements}
-                onChange={(p) => setPage(p - 1)}
-                showSizeChanger={false}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {selectedOrder && (
-        <VietQRModal
-          open={qrModalOpen}
-          onClose={() => {
-            setQrModalOpen(false)
-            setSelectedOrder(null)
-            loadOrders()
-          }}
-          paymentInfo={selectedOrder.paymentInfo || null}
-          orderCode={selectedOrder.orderCode}
-          amount={selectedOrder.totalAmount}
-          onPaymentSuccess={() => {
-            loadOrders()
-          }}
-        />
-      )}
+  const filtered = !!status || !!search
+  return <section className="orders-page" aria-labelledby="page-title">
+    <div className="orders-heading">
+      <h1 id="page-title" tabIndex={-1}>Đơn hàng của tôi</h1>
+      <Button onClick={refresh} disabled={loading} icon={<ReloadOutlined/>}>Làm mới</Button>
     </div>
-  )
+    <form className="orders-filters" onSubmit={submit}>
+      <div className="orders-filter orders-filter-search">
+        <label htmlFor="order-history-search">Mã đơn hàng</label>
+        <Input id="order-history-search" placeholder="Nhập mã đơn hàng" maxLength={100}
+          value={input} onChange={event => setInput(event.target.value)} allowClear
+          onClear={() => { setInput(''); setSearch(''); setPage(0); refresh() }}/>
+      </div>
+      <div className="orders-filter">
+        <label htmlFor="order-history-status">Trạng thái</label>
+        <Select id="order-history-status" value={status}
+          options={[{ value: '', label: 'Tất cả trạng thái' }, ...ORDER_STATUSES]}
+          onChange={value => { setStatus(value); setPage(0) }}/>
+      </div>
+      <Button type="primary" htmlType="submit" icon={<SearchOutlined/>} loading={loading}>Tìm kiếm</Button>
+    </form>
+    {error && <Notice>{error} <Button type="link" onClick={refresh}>Thử lại</Button></Notice>}
+    {paymentError && <Notice>{paymentError}</Notice>}
+    {success && <Notice kind="success">{success}</Notice>}
+    {loading ? (
+      <div className="orders-loading" role="status"><Spin/><p>Đang tải lịch sử đơn hàng…</p></div>
+    ) : error ? null : !data?.content.length ? (
+      <div className="orders-empty">
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={filtered ? 'Không tìm thấy đơn hàng phù hợp' : 'Bạn chưa có đơn hàng nào'}>
+          {filtered ? (
+            <Button onClick={() => { setInput(''); setSearch(''); setStatus(''); setPage(0); refresh() }}>Xóa bộ lọc</Button>
+          ) : <Link href="/menu">Xem thực đơn</Link>}
+        </Empty>
+      </div>
+    ) : <>
+      <p className="orders-results-count" aria-live="polite">{data.totalElements} đơn hàng</p>
+      <div className="orders-list">
+        {data.content.map(order => (
+          <OrderHistoryCard key={order.id} order={order} onPay={openPayment}
+            paymentLoading={paymentLoading === order.id} paymentDisabled={paymentLoading !== null || cancelling !== null}
+            onCancel={cancelOrder} cancelling={cancelling === order.id}/>
+        ))}
+      </div>
+      <nav className="orders-pagination" aria-label="Phân trang lịch sử đơn hàng">
+        <Pagination current={page + 1} pageSize={pageSize} total={data.totalElements}
+          responsive showSizeChanger pageSizeOptions={[5, 10, 20]}
+          showTotal={(total, range) => `${range[0]}–${range[1]} / ${total} đơn hàng`}
+          onChange={(value, size) => {
+            if (size !== pageSize) { setPageSize(size); setPage(0) }
+            else setPage(value - 1)
+          }}/>
+      </nav>
+    </>}
+    {paymentOrder && (
+      <VietQRModal key={paymentOrder.id} open onClose={() => { setPaymentOrder(null); refresh() }}
+        paymentInfo={paymentOrder.paymentInfo || null} orderCode={paymentOrder.orderCode}
+        amount={paymentOrder.totalAmount} onPaymentSuccess={refresh}/>
+    )}
+  </section>
 }

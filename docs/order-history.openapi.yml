@@ -1,0 +1,118 @@
+openapi: 3.0.3
+info:
+  title: Customer orders
+  version: 1.1.0
+  description: Order snapshots belong to order-service. History never queries payment or catalog databases/services; payment information is loaded on demand from the existing order detail API.
+servers:
+  - url: http://localhost:8080/api
+security:
+  - bearer: []
+paths:
+  /orders:
+    post:
+      operationId: createOrderSafely
+      description: |
+        The authenticated subject owns the order. An Idempotency-Key UUID is required;
+        the same key and normalized request body return the original order without
+        another catalog check or payment initiation. Keys are scoped to each user and
+        stored transactionally in order-service's database. Different contents with
+        the same key are rejected. A new key represents an intentional new order.
+        Official names, images, categories and prices come from catalog-service.
+        A stale client price is rejected for reconfirmation, never silently charged.
+        Same product/options lines are merged, with a maximum combined quantity of 99.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customerName, customerPhone, shippingAddress, paymentMethod, items]
+              properties:
+                customerName: {type: string, maxLength: 120}
+                customerPhone: {type: string, maxLength: 20}
+                shippingAddress: {type: string, maxLength: 500}
+                notes: {type: string, maxLength: 500, nullable: true}
+                paymentMethod: {type: string, enum: [COD, VIETQR]}
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [productId, quantity, unitPrice]
+                    properties:
+                      productId: {type: integer, format: int64, minimum: 1}
+                      quantity: {type: integer, minimum: 1, maximum: 99}
+                      unitPrice: {type: integer, format: int64, minimum: 1, description: Client quote; must equal current catalog price}
+                      options: {type: string, maxLength: 500, nullable: true}
+            example:
+              customerName: Buyer
+              customerPhone: '0348901578'
+              shippingAddress: Ha Noi
+              paymentMethod: COD
+              items: [{productId: 1, quantity: 2, unitPrice: 35000}]
+      responses:
+        '201': {description: Saved OrderDto or the original order for a retry. Replays may omit paymentInfo; use the existing detail API to load it on demand.}
+        '400': {description: Invalid UUID header, item quantity, payment method or delivery field length}
+        '401': {description: Authentication required}
+        '409': {description: Product missing/unavailable, quote changed, or key already used for different contents}
+        '503': {description: Catalog unavailable or invalid; order and request reservation are rolled back so retry is safe}
+  /orders/my:
+    get:
+      operationId: getMyOrderHistory
+      description: Only the verified token subject's orders, newest first with ID as a stable tie breaker. User IDs supplied by callers cannot change ownership. Search is a literal case-insensitive substring of the order code.
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - name: status
+          in: query
+          schema: {type: string, enum: ['', PENDING, CONFIRMED, PREPARING, SHIPPING, COMPLETED, CANCELLED]}
+        - {name: search, in: query, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: Saved order/item snapshots; paymentInfo is null until a detail request. An empty history is a successful page with no items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content: {type: array, items: {type: object, description: Existing OrderDto including saved item names, prices, quantities, status, delivery information and totals}}
+                  page: {type: integer}
+                  size: {type: integer}
+                  totalElements: {type: integer, format: int64}
+                  totalPages: {type: integer}
+        '400': {description: Invalid pagination, status or search length}
+        '401': {description: Missing, expired or invalid signed access token}
+        '503': {description: Identity public key unavailable; does not invalidate the frontend session}
+  /orders/{id}:
+    get:
+      operationId: getOwnedOrderDetail
+      description: Existing detail API; verifies ownership before contacting payment-service. A payment outage does not hide the saved order.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Existing OrderDto; paymentInfo may be null when payment is unavailable}
+        '401': {description: Missing or invalid token}
+        '403': {description: Order belongs to another customer}
+        '404': {description: Order does not exist}
+  /orders/{id}/cancel:
+    post:
+      operationId: cancelMyOrder
+      description: Only the exact owner may cancel an UNPAID PENDING/CONFIRMED order. Cancellation is stored in order-service, serializes with fulfillment/payment state updates, preserves all item snapshots, and repeated cancellation is safe. It does not issue a bank refund; late payment notifications remain recorded without reviving the cancelled order.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Existing OrderDto in CANCELLED status}
+        '401': {description: Authentication required}
+        '403': {description: Not the owner}
+        '404': {description: Order missing}
+        '409': {description: Already paid or fulfillment has started}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}

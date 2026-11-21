@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
@@ -16,9 +19,9 @@ public final class OrderDtos {
 
     public record OrderItemRequest(
             @NotNull(message = "Mã món không được để trống")
+            @Positive
             Long productId,
 
-            @NotBlank(message = "Tên món không được để trống")
             String productName,
 
             String productImage,
@@ -31,29 +34,45 @@ public final class OrderDtos {
 
             @NotNull(message = "Số lượng không được để trống")
             @Positive(message = "Số lượng phải lớn hơn 0")
+            @Max(99)
             Integer quantity,
 
-            String options
-    ) {}
+            @Size(max = 500) String options
+    ) {
+        public OrderItemRequest { options = options == null || options.isBlank() ? null : options.trim(); }
+    }
 
     public record CreateOrderRequest(
             @NotBlank(message = "Tên người nhận không được để trống")
+            @Size(max = 120)
             String customerName,
 
             @NotBlank(message = "Số điện thoại không được để trống")
+            @Size(max = 20)
             String customerPhone,
 
             @NotBlank(message = "Địa chỉ nhận hàng không được để trống")
+            @Size(max = 500)
             String shippingAddress,
 
-            String notes,
+            @Size(max = 500) String notes,
 
             @NotBlank(message = "Phương thức thanh toán không được để trống")
+            @Pattern(regexp = "COD|VIETQR")
             String paymentMethod,
 
             @NotEmpty(message = "Đơn hàng phải có ít nhất một món")
-            List<@Valid OrderItemRequest> items
-    ) {}
+            @Size(max = 100)
+            List<@NotNull @Valid OrderItemRequest> items
+    ) {
+        public CreateOrderRequest {
+            customerName = customerName == null ? null : customerName.trim();
+            customerPhone = customerPhone == null ? null : customerPhone.trim();
+            shippingAddress = shippingAddress == null ? null : shippingAddress.trim();
+            notes = notes == null || notes.isBlank() ? null : notes.trim();
+            paymentMethod = paymentMethod == null ? null : paymentMethod.trim().toUpperCase(java.util.Locale.ROOT);
+        }
+    }
 
     public record OrderItemDto(
             Long id,

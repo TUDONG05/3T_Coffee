@@ -25,6 +25,7 @@ import {
 } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import OrderStatusTag from '../components/orders/OrderStatusTag'
 import type { Order, OrderPage } from '../types'
 
 const { Title, Text } = Typography
@@ -105,29 +106,11 @@ export default function AdminOrdersPage() {
   }
 
   function getStatusTag(status: string) {
-    switch (status) {
-      case 'PENDING':
-        return <Tag color="gold">Chờ xử lý</Tag>
-      case 'CONFIRMED':
-        return <Tag color="blue">Đã xác nhận</Tag>
-      case 'PREPARING':
-        return <Tag color="cyan">Đang pha chế</Tag>
-      case 'SHIPPING':
-        return <Tag color="orange">Đang giao</Tag>
-      case 'COMPLETED':
-        return <Tag color="green">Hoàn thành</Tag>
-      case 'CANCELLED':
-        return <Tag color="red">Đã hủy</Tag>
-      default:
-        return <Tag>{status}</Tag>
-    }
+    return <OrderStatusTag status={status}/>
   }
 
   function getPaymentStatusTag(status: string) {
-    if (status === 'PAID') {
-      return <Tag color="success">Đã thanh toán</Tag>
-    }
-    return <Tag color="warning">Chưa thanh toán</Tag>
+    return <OrderStatusTag status={status} payment/>
   }
 
   const columns: ColumnsType<Order> = [

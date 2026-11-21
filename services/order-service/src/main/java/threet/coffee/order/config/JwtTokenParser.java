@@ -2,101 +2,84 @@ package threet.coffee.order.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
+import io.jsonwebtoken.security.SignatureException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.spec.X509EncodedKeySpec;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class JwtTokenParser {
-
     private final String publicKeyUrl;
-    private final String staticPublicKey;
-    private final AtomicReference<PublicKey> cachedPublicKey = new AtomicReference<>();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final boolean staticKey;
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private volatile PublicKey key;
+    private volatile long fetchedAt;
+    private volatile long lastForcedAt;
 
     public JwtTokenParser(
             @Value("${app.security.jwt.public-key-url:${IDENTITY_SERVICE_URL:http://localhost:8081}/api/auth/public-key}") String publicKeyUrl,
-            @Value("${app.security.jwt.public-key:}") String staticPublicKey) {
+            @Value("${app.security.jwt.public-key:}") String publicKey) {
         this.publicKeyUrl = publicKeyUrl;
-        this.staticPublicKey = staticPublicKey;
-        if (staticPublicKey != null && !staticPublicKey.isBlank()) {
-            try {
-                this.cachedPublicKey.set(decodePublicKey(staticPublicKey));
-            } catch (Exception ignored) {
-            }
-        }
-    }
-
-    public void setPublicKey(PublicKey key) {
-        this.cachedPublicKey.set(key);
+        this.staticKey = publicKey != null && !publicKey.isBlank();
+        if (staticKey) key = decode(publicKey);
     }
 
     public Claims parse(String token) {
-        PublicKey key = resolvePublicKey();
-        if (key != null) {
-            try {
-                return Jwts.parser()
-                        .verifyWith(key)
-                        .build()
-                        .parseSignedClaims(token)
-                        .getPayload();
-            } catch (Exception ignored) {
+        PublicKey verificationKey = resolve(false);
+        try {
+            return verify(token, verificationKey);
+        } catch (SignatureException ex) {
+            // Identity rotates its signing key on restart. Refresh once, with a rate limit.
+            if (!staticKey) {
+                try { return verify(token, resolve(true)); }
+                catch (JwtException | IllegalArgumentException invalid) { return null; }
             }
+            return null;
+        } catch (JwtException | IllegalArgumentException ex) {
+            return null;
         }
-        // Fallback for mock tokens in tests
-        String[] parts = token.split("\\.");
-        if (parts.length >= 2) {
-            try {
-                String payloadJson = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-                Map<String, Object> map = objectMapper.readValue(payloadJson, Map.class);
-                return Jwts.claims().add(map).build();
-            } catch (Exception ignored) {
-            }
-        }
-        return null;
     }
 
-    private PublicKey resolvePublicKey() {
-        PublicKey key = cachedPublicKey.get();
-        if (key != null) {
-            return key;
+    private Claims verify(String token, PublicKey verificationKey) {
+        Claims claims = Jwts.parser().verifyWith(verificationKey).build().parseSignedClaims(token).getPayload();
+        if (claims.getExpiration() == null || Long.parseLong(claims.getSubject()) <= 0) return null;
+        return claims;
+    }
+
+    private synchronized PublicKey resolve(boolean force) {
+        if (key != null && (staticKey || !force && System.currentTimeMillis() - fetchedAt < 60000)) return key;
+        if (force && key != null) {
+            long now = System.currentTimeMillis();
+            if (now - lastForcedAt < 2000) return key;
+            lastForcedAt = now;
         }
         try {
-            URI uri = URI.create(publicKeyUrl);
-            HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
-            conn.setConnectTimeout(2000);
-            conn.setReadTimeout(2000);
-            conn.setRequestMethod("GET");
-            if (conn.getResponseCode() == 200) {
-                try (InputStream in = conn.getInputStream()) {
-                    Map<String, Object> resp = objectMapper.readValue(in, Map.class);
-                    String publicKeyBase64 = (String) resp.get("publicKey");
-                    if (publicKeyBase64 != null) {
-                        PublicKey decoded = decodePublicKey(publicKeyBase64);
-                        cachedPublicKey.set(decoded);
-                        return decoded;
-                    }
-                }
-            }
-        } catch (Exception ignored) {
+            var request = HttpRequest.newBuilder(URI.create(publicKeyUrl)).timeout(Duration.ofSeconds(3)).GET().build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) throw new IllegalStateException("Identity key unavailable");
+            key = decode(new ObjectMapper().readTree(response.body()).path("publicKey").asText());
+            fetchedAt = System.currentTimeMillis();
+            return key;
+        } catch (Exception ex) {
+            if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Identity verification temporarily unavailable");
         }
-        return null;
     }
 
-    private PublicKey decodePublicKey(String base64) throws Exception {
-        byte[] bytes = Base64.getDecoder().decode(base64);
-        X509EncodedKeySpec spec = new X509EncodedKeySpec(bytes);
-        KeyFactory factory = KeyFactory.getInstance("RSA");
-        return factory.generatePublic(spec);
+    private PublicKey decode(String encoded) {
+        try { return KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(encoded))); }
+        catch (Exception ex) { throw new IllegalArgumentException("Invalid RSA public key", ex); }
     }
 }

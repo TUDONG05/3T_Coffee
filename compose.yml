@@ -157,6 +157,7 @@ services:
       DB_PASSWORD: ${ORDER_DB_PASSWORD:?Set ORDER_DB_PASSWORD in .env}
       CATALOG_SERVICE_URL: http://catalog-service:8082
       CART_SERVICE_URL: http://cart-service:8083
+      IDENTITY_SERVICE_URL: http://identity-service:8081
       PAYMENT_SERVICE_URL: http://payment-service:8085
     depends_on:
       order-db:

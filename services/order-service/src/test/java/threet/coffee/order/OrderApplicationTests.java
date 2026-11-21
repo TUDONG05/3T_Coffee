@@ -4,18 +4,22 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class OrderApplicationTests {
+    @DynamicPropertySource static void signingKey(DynamicPropertyRegistry registry) {
+        registry.add("app.security.jwt.public-key", OrderTestTokens::publicKey);
+        registry.add("app.services.catalog-url", OrderTestCatalog::url);
+    }
 
     @LocalServerPort
     int port;
@@ -23,11 +27,7 @@ class OrderApplicationTests {
     private final HttpClient client = HttpClient.newHttpClient();
 
     private String createTestToken(Long userId, String email, String role) {
-        String header = Base64.getUrlEncoder().withoutPadding().encodeToString("{\"alg\":\"none\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
-        String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                String.format("{\"sub\":\"%d\",\"userId\":%d,\"name\":\"Test User\",\"email\":\"%s\",\"roles\":[\"%s\"]}",
-                        userId, userId, email, role).getBytes(StandardCharsets.UTF_8));
-        return header + "." + payload + ".";
+        return OrderTestTokens.token(userId, email, role);
     }
 
     @Test
@@ -78,6 +78,7 @@ class OrderApplicationTests {
                 """;
 
         var createReq = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders"))
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + customerToken)
                 .POST(HttpRequest.BodyPublishers.ofString(orderBody))

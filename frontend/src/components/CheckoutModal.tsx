@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -22,6 +22,10 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import type { CartItem, Order } from '../types'
 import { getError } from './ui'
+import { notifyOrderCreated } from '../services/orders'
+import { prepareCheckoutSubmission } from '../services/checkout'
+import type { CheckoutSubmission } from '../services/checkout'
+import { ApiError } from '../services/api'
 
 const { Text, Title } = Typography
 
@@ -42,11 +46,15 @@ export default function CheckoutModal({
   const { clearCart } = useCart()
   const [form] = Form.useForm()
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const completedRef = useRef(false)
   const [error, setError] = useState('')
 
   // Pre-fill user data when modal opens
   useEffect(() => {
     if (open && session?.user) {
+      completedRef.current = false
+      setError('')
       form.setFieldsValue({
         customerName: session.user.fullName || '',
         customerPhone: session.user.phone || '',
@@ -55,7 +63,7 @@ export default function CheckoutModal({
         paymentMethod: 'VIETQR',
       })
     }
-  }, [open, session, form])
+  }, [open, session?.user.id, form])
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const shippingFee = subtotal >= 200000 ? 0 : 15000
@@ -68,13 +76,17 @@ export default function CheckoutModal({
     notes?: string
     paymentMethod: string
   }) {
+    if (submittingRef.current || completedRef.current) return
+    if (!session) { setError('Vui lòng đăng nhập để đặt hàng.'); return }
     if (!items.length) {
       setError('Giỏ hàng đang trống.')
       return
     }
 
+    submittingRef.current = true
     setSubmitting(true)
     setError('')
+    let submission: CheckoutSubmission | undefined
 
     try {
       const orderPayload = {
@@ -94,17 +106,25 @@ export default function CheckoutModal({
         })),
       }
 
+      submission = await prepareCheckoutSubmission(session.user.id, orderPayload)
       const order = await api.request<Order>('/orders', {
         method: 'POST',
         body: orderPayload,
+        idempotencyKey: submission.key,
       })
 
+      completedRef.current = true
+      submission.complete()
+      notifyOrderCreated(order)
       clearCart()
       onClose()
       onOrderSuccess(order)
     } catch (err) {
+      // A definite rejection permits a corrected attempt; uncertain/network failures reuse the key.
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) submission?.complete()
       setError(getError(err))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -112,7 +132,10 @@ export default function CheckoutModal({
   return (
     <Modal
       open={open}
-      onCancel={onClose}
+      onCancel={() => { if (!submittingRef.current) onClose() }}
+      closable={!submitting}
+      keyboard={!submitting}
+      mask={{ closable: !submitting }}
       footer={null}
       width={680}
       centered

@@ -1,0 +1,42 @@
+.orders-page { width: 100%; min-width: 0; }
+.orders-heading, .order-history-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.orders-heading { margin-bottom: 24px; }
+.orders-heading h1 { font-size: 30px; margin: 0; }
+.orders-filters { display: flex; align-items: end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.orders-filter { display: grid; gap: 8px; min-width: 180px; }
+.orders-filter-search { flex: 1; }
+.orders-filter label { font-weight: 600; }
+.orders-loading, .orders-empty { padding: 48px 16px; text-align: center; }
+.orders-results-count, .order-history-date, .order-history-amount span { color: #777; font-size: 13px; }
+.orders-list { display: grid; gap: 18px; }
+.order-history-card { border-radius: 10px; }
+.order-history-identifiers { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.order-history-identifiers h2 { font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.order-history-date { margin: 8px 0 0; }
+.order-history-amount { display: grid; gap: 4px; text-align: right; }
+.order-history-amount strong { font-size: 20px; color: #b3261e; }
+.order-history-delivery { background: #faf8f5; border-radius: 8px; padding: 12px 16px; margin: 16px 0 8px; overflow-wrap: anywhere; }
+.order-history-delivery p { margin: 4px 0; }
+.order-history-items { list-style: none; margin: 0; padding: 0; }
+.order-history-items li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #eee; }
+.order-history-items li > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.order-history-items li > div span { color: #777; font-size: 13px; }
+.order-history-items li > strong { white-space: nowrap; }
+.order-history-totals { margin: 14px 0 0; }
+.order-history-totals div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.order-history-totals dd { margin: 0; }
+.order-history-totals div:last-child { font-weight: 600; }
+.order-history-payment { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; border-top: 1px solid #eee; padding-top: 12px; margin-top: 8px; }
+.order-history-items li > .order-history-product { display: flex; align-items: center; gap: 12px; }
+.order-history-product > div { display: grid; gap: 4px; min-width: 0; }
+.order-product-image { width: 64px; height: 64px; flex-shrink: 0; object-fit: cover; border-radius: 8px; }
+.order-product-placeholder { display: grid; place-items: center; background: #faf2ed; color: #8a563d; font-weight: 600; }
+.orders-pagination { display: flex; justify-content: center; margin-top: 24px; }
+.orders-pagination .ant-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+  .orders-heading h1 { font-size: 25px; }
+  .orders-filter { width: 100%; min-width: 0; }
+  .order-history-amount { text-align: left; }
+  .order-history-card .ant-card-body { padding: 16px; }
+  .order-history-items li { gap: 8px; }
+}
