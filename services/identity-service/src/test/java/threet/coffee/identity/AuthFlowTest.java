@@ -196,7 +196,7 @@ class AuthFlowTest {
     }
 
     @Test
-    void deliveryAddressIsSavedUpdatedRefreshedAndCleared() throws Exception {
+    void deliveryAddressIsSavedUpdatedRefreshedAndPreservedWhenBlank() throws Exception {
         ApiResult registered = registerVerified( """
                 {"email":"address@example.com","password":"Passw0rd1","fullName":"Address User",
                  "deliveryAddress":"  12 Nguyen Trai, Phuong Ben Thanh, TP.HCM  "}
@@ -227,8 +227,8 @@ class AuthFlowTest {
         ApiResult cleared = put("/api/users/me",
                 "{\"fullName\":\"Address User\",\"deliveryAddress\":\"   \"}", access);
         assertThat(cleared.status()).isEqualTo(200);
-        assertThat(cleared.body().get("deliveryAddress").isNull()).isTrue();
-        assertThat(get("/api/users/me", access).body().get("deliveryAddress").isNull()).isTrue();
+        assertThat(cleared.body().get("deliveryAddress").asText()).isEqualTo("25 Le Loi, Phuong Ben Thanh, TP.HCM");
+        assertThat(get("/api/users/me", access).body().get("deliveryAddress").asText()).isEqualTo("25 Le Loi, Phuong Ben Thanh, TP.HCM");
     }
 
     @Test
@@ -246,6 +246,54 @@ class AuthFlowTest {
                 "{\"fullName\":\"Address User\",\"deliveryAddress\":\"" + longAddress + "\"}", access);
         assertThat(invalidUpdate.status()).isEqualTo(400);
         assertThat(get("/api/users/me", access).body().get("deliveryAddress").isNull()).isTrue();
+    }
+
+    @Test
+    void profileRejectsInvalidNamesAndPhonesWithoutChangingStoredData() throws Exception {
+        ApiResult registered = registerVerified(json("validation@example.com", "Passw0rd1", "Original Name", null), null);
+        String access = registered.body().get("accessToken").asText();
+        for (String name : new String[]{"", "   ", "A".repeat(151), "A".repeat(256)}) {
+            ApiResult result = put("/api/users/me", om.writeValueAsString(java.util.Map.of(
+                    "fullName", name, "phone", "0348901578")), access);
+            assertThat(result.status()).as("name length %s", name.length()).isEqualTo(400);
+        }
+        for (String phone : new String[]{"123", "1234567890123456", "09abc1234567", "09+12345678", "+", "() ---", "123456789" + "-".repeat(22)}) {
+            ApiResult result = put("/api/users/me", om.writeValueAsString(java.util.Map.of(
+                    "fullName", "Changed Name", "phone", phone)), access);
+            assertThat(result.status()).as("phone %s", phone).isEqualTo(400);
+        }
+        ApiResult saved = get("/api/users/me", access);
+        assertThat(saved.body().get("fullName").asText()).isEqualTo("Original Name");
+        assertThat(saved.body().get("phone").isNull()).isTrue();
+    }
+
+    @Test
+    void profileNormalizesOptionalFieldsAndPersistsBoundaryValues() throws Exception {
+        ApiResult registered = registerVerified(json("normalized@example.com", "Passw0rd1", "Original Name", null), null);
+        String access = registered.body().get("accessToken").asText();
+        for (String phone : new String[]{"0348901578", "+84 348 901 578", "(034) 890-1578", "123456789", "123456789012345", "123456789" + "-".repeat(21)}) {
+            ApiResult result = put("/api/users/me", om.writeValueAsString(java.util.Map.of(
+                    "fullName", "  Lê Minh Tân  ", "phone", "  " + phone + "  ", "deliveryAddress", "  Ha Noi  ")), access);
+            assertThat(result.status()).as("phone %s", phone).isEqualTo(200);
+            ApiResult saved = get("/api/users/me", access);
+            assertThat(saved.body().get("fullName").asText()).isEqualTo("Lê Minh Tân");
+            assertThat(saved.body().get("phone").asText()).isEqualTo(phone);
+            assertThat(saved.body().get("deliveryAddress").asText()).isEqualTo("Ha Noi");
+            assertThat(saved.body().get("email").asText()).isEqualTo("normalized@example.com");
+        }
+        ApiResult boundary = put("/api/users/me", om.writeValueAsString(java.util.Map.of(
+                "fullName", "A".repeat(150), "deliveryAddress", "B".repeat(500))), access);
+        assertThat(boundary.status()).isEqualTo(200);
+        assertThat(get("/api/users/me", access).body().get("deliveryAddress").asText()).hasSize(500);
+        for (String body : new String[]{
+                "{\"fullName\":\"Name\",\"phone\":\"   \",\"deliveryAddress\":\"   \"}",
+                "{\"fullName\":\"Name\",\"phone\":null,\"deliveryAddress\":null}",
+                "{\"fullName\":\"Name\"}"}) {
+            assertThat(put("/api/users/me", body, access).status()).isEqualTo(200);
+            ApiResult saved = get("/api/users/me", access);
+            assertThat(saved.body().get("phone").asText()).isEqualTo("123456789" + "-".repeat(21));
+            assertThat(saved.body().get("deliveryAddress").asText()).isEqualTo("B".repeat(500));
+        }
     }
 
     private String adminLoginToken() throws Exception {
