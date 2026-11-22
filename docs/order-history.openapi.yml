@@ -93,9 +93,10 @@ paths:
   /orders/{id}:
     get:
       operationId: getOwnedOrderDetail
-      description: Existing detail API; verifies ownership before contacting payment-service. A payment outage does not hide the saved order.
+      description: Existing detail API; verifies ownership before contacting payment-service. The detail page supplies includePayment=false to read saved order/item snapshots without calling payment or catalog. Missing and forbidden orders are distinct responses. Default true preserves existing QR consumers.
       parameters:
         - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: includePayment, in: query, schema: {type: boolean, default: true}}
       responses:
         '200': {description: Existing OrderDto; paymentInfo may be null when payment is unavailable}
         '401': {description: Missing or invalid token}

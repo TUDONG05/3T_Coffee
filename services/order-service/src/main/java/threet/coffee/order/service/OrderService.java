@@ -185,11 +185,11 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderDto getOrderById(Long orderId, AuthUser user, String bearer) {
+    public OrderDto getOrderById(Long orderId, AuthUser user, String bearer, boolean includePayment) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Không tìm thấy đơn hàng #" + orderId));
         checkAccess(order, user);
-        PaymentInfo paymentInfo = fetchPaymentInfoSilently(order.getId(), bearer);
+        PaymentInfo paymentInfo = includePayment ? fetchPaymentInfoSilently(order.getId(), bearer) : null;
         return OrderDto.fromEntity(order, paymentInfo);
     }
 

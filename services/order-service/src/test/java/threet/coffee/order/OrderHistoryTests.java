@@ -206,6 +206,38 @@ class OrderHistoryTests {
         }
     }
 
+    @Test void trackingReadsTheLatestPersistedFulfillmentState() throws Exception {
+        var order = seed(511, "ORD-TRACKING", "PENDING");
+        String access = token(511);
+        String admin = OrderTestTokens.token(999, "admin@test.local", "ADMIN");
+        for (String status : new String[]{"CONFIRMED", "PREPARING", "SHIPPING", "COMPLETED"}) {
+            assertThat(write("PUT", "/" + order.getId() + "/status", "{\"status\":\"" + status + "\"}", admin).statusCode()).isEqualTo(200);
+            int calls = paymentCalls.get();
+            var result = get("/" + order.getId() + "?includePayment=false", access);
+            assertThat(result.statusCode()).isEqualTo(200);
+            var snapshot = mapper.readTree(result.body());
+            assertThat(snapshot.path("status").asText()).isEqualTo(status);
+            assertThat(snapshot.path("updatedAt").asText()).isNotBlank();
+            assertThat(paymentCalls).hasValue(calls);
+        }
+    }
+
+    @Test void orderDetailsRemainAvailableWithoutPaymentAndStillEnforceOwnership() throws Exception {
+        var order = seed(509, "ORD-DETAIL-SNAPSHOT", "PENDING");
+        paymentStatus = 503;
+        var detail = get("/" + order.getId() + "?includePayment=false", token(509));
+        assertThat(detail.statusCode()).isEqualTo(200);
+        var snapshot = mapper.readTree(detail.body());
+        assertThat(snapshot.path("paymentInfo").isNull()).isTrue();
+        assertThat(snapshot.path("items").get(0).path("productImage").asText()).isEqualTo("https://example.com/saved-coffee.jpg");
+        assertThat(snapshot.path("totalAmount").asLong()).isEqualTo(65000);
+        assertThat(paymentCalls).hasValue(0);
+        assertThat(get("/" + order.getId() + "?includePayment=false", token(510)).statusCode()).isEqualTo(403);
+        assertThat(get("/99999999?includePayment=false", token(509)).statusCode()).isEqualTo(404);
+        assertThat(get("/" + order.getId() + "?includePayment=false", null).statusCode()).isEqualTo(401);
+        assertThat(paymentCalls).hasValue(0);
+    }
+
     @Test void paymentDetailsAreOnDemandAndUnauthorizedReadsNeverCallPayment() throws Exception {
         var order = seed(507, "ORD-DETAIL", "PENDING");
         assertThat(get("/" + order.getId(), token(508)).statusCode()).isEqualTo(403);

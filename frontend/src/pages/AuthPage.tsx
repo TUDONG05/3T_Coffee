@@ -7,6 +7,7 @@ import { Field, Icon, Notice, SubmitButton, getError } from '../components/ui'
 import { Link, navigate } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
 import { isSession } from '../services/api'
+import { orderDetailId } from '../services/orderNavigation'
 import RegistrationPage from './RegistrationPage'
 import ForgotPasswordPage from './ForgotPasswordPage'
 
@@ -41,7 +42,7 @@ function PasswordAuthPage({ view }: { view: Exclude<AuthView, 'register'> }) {
     if (!isSession(response)) throw new Error('Không thể đọc thông tin đăng nhập từ máy chủ. Vui lòng thử lại.')
     saveSession(response)
     const next = new URLSearchParams(location.search).get('next')
-    navigate(next && ['/account', '/account/password', '/admin/customers'].includes(next) ? next : '/account', true)
+    navigate(next && (['/account', '/account/orders', '/account/password', '/admin/customers'].includes(next) || orderDetailId(next) !== null) ? next : '/account', true)
     return true
   }
 
