@@ -231,6 +231,40 @@ h2 {
   white-space:nowrap;
 }
 
+.account-menu-trigger {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  max-width:290px;
+  padding:9px 12px;
+  border:0;
+  border-radius:12px;
+  background:transparent;
+  color:#334155;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+  transition:background .18s ease;
+}
+.account-menu-trigger:hover,.account-menu-trigger[aria-expanded="true"] { background:#fff2f5; }
+.account-menu-trigger:focus-visible { outline:2px solid var(--coffee); outline-offset:3px; }
+.account-menu-trigger .account-menu-avatar { flex-shrink:0; background:linear-gradient(135deg,#e11d48,#9f1239); color:#fff; font-size:15px; font-weight:700; }
+.account-menu-identity { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.account-menu-identity strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--coffee); font-size:14px; font-weight:600; }
+.account-menu-identity small { color:#64748b; font-size:12px; }
+.account-menu-chevron { display:flex; margin-left:8px; color:#94a3b8; transform:rotate(90deg); }
+.account-dropdown-menu.ant-dropdown-menu { min-width:246px; padding:8px; border:1px solid #edf0f4; border-radius:12px; box-shadow:0 12px 32px #24354b24; }
+.account-dropdown-menu.ant-dropdown-menu .ant-dropdown-menu-item { min-height:44px; padding:10px 12px; color:#475569; border-radius:7px; }
+.account-dropdown-menu.ant-dropdown-menu .ant-dropdown-menu-item-icon { color:#64748b; }
+.account-dropdown-menu.ant-dropdown-menu .ant-dropdown-menu-item:hover { background:#fff2f5; color:var(--coffee); }
+.account-dropdown-menu.ant-dropdown-menu .ant-dropdown-menu-item-divider { margin:7px 0; background:#edf0f4; }
+@media (max-width:600px) {
+  .account-menu-trigger { max-width:210px; gap:8px; padding:7px 8px; }
+  .account-menu-trigger .account-menu-avatar { width:34px; height:34px; font-size:12px; }
+  .account-menu-identity strong { font-size:12px; }
+  .account-menu-chevron { margin-left:0; }
+}
+
 .help-menu {
   position:relative;
 }
@@ -578,6 +612,13 @@ h2 {
   gap:40px;
 }
 
+.order-page-container {
+  width:100%;
+  max-width:1200px;
+  margin:0 auto;
+  padding:32px 24px 48px;
+}
+
 .account-sidebar {
   border-right:1px solid var(--border);
   padding-right:23px;
@@ -625,12 +666,13 @@ h2 {
 .account-nav a {
   display:flex;
   align-items:center;
-  gap:10px;
-  color:#666666;
-  padding:13px 12px;
-  font-size:11px;
+  gap:12px;
+  color:#525252;
+  padding:16px 14px;
+  font-size:15px;
+  font-weight:500;
   border-radius:7px;
-  min-height:46px;
+  min-height:54px;
 }
 
 .account-nav a:hover {
@@ -644,9 +686,10 @@ h2 {
   font-weight:600;
 }
 
-.account-nav a>svg:last-child {
-  margin-left:auto;
-  width:13px;
+.account-nav a>svg {
+  flex-shrink:0;
+  width:20px;
+  height:20px;
 }
 
 .sidebar-bottom {
@@ -992,15 +1035,12 @@ h2 {
     font-size:18px;
   }
   .account-nav a {
-    font-size:10px;
-    padding:12px 8px;
-    gap:8px;
-  }
-  .account-nav a>svg:last-child {
-    display:none;
+    font-size:14px;
+    padding:14px 10px;
+    gap:10px;
   }
   .account-nav a>svg {
-    width:17px;
+    width:20px;
   }
   .profile-card {
     padding:23px;
@@ -1174,14 +1214,14 @@ h2 {
     padding-bottom:13px;
   }
   .account-nav a {
-    font-size:10px;
-    padding:10px;
+    font-size:14px;
+    padding:12px;
     white-space:nowrap;
-    min-height:38px;
+    min-height:46px;
   }
   .account-nav a>svg {
-    width:15px;
-    height:15px;
+    width:20px;
+    height:20px;
   }
   .sidebar-bottom {
     padding:0;
@@ -1295,7 +1335,14 @@ h2 {
 .field .ant-input[readonly] { background:#f7f7f7; color:var(--muted); }
 .search-form>.ant-input-affix-wrapper { flex:1; min-width:0; }
 .search-form>.ant-btn { flex-shrink:0; }
-.customers-table .ant-table-cell { overflow-wrap:anywhere; }
+.customers-table .ant-table-cell { overflow-wrap:anywhere; white-space:normal; padding:14px 10px; }
+.customers-table .address-cell { min-width:0; max-width:none; }
+.customers-table .table-user { align-items:flex-start; gap:8px; }
+.customers-table .table-user .ant-avatar { flex-shrink:0; width:32px; height:32px; font-size:13px; }
+.customers-table .table-user>div { flex:1; }
+.customers-table .table-user strong,.customers-table .table-user>div>span { white-space:normal; overflow-wrap:anywhere; }
+.customers-table .ant-tag { max-width:100%; white-space:normal; margin-inline-end:0; }
+.customers-table .ant-btn { max-width:100%; height:auto; min-height:24px; padding:2px 6px; white-space:normal; }
 .customers-table .ant-table-pagination { padding:0 20px; }
 .table-user>div { min-width:0; }
 .table-user .ant-tag { margin-left:6px; }

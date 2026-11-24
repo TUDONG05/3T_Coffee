@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useLiveSearch } from '../hooks/useLiveSearch'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Form, Image, Input, InputNumber, Modal, Pagination, Popconfirm, Select, Switch, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
-import { Icon, Notice, getError } from '../components/ui'
+import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import type { Category, Product, ProductPage } from '../types'
 
@@ -11,6 +12,8 @@ const PAGE_SIZE = 10
 
 export default function AdminProductsPage() {
   const { api } = useAuth()
+  const requestId = useRef(0)
+  useEffect(() => () => { requestId.current += 1 }, [api])
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedCategory, setSelectedCategory] = useState<string>('')
   const [searchInput, setSearchInput] = useState<string>('')
@@ -28,6 +31,8 @@ export default function AdminProductsPage() {
   const [form] = Form.useForm()
 
   // Load categories once
+  useLiveSearch(searchInput, searchQuery, setSearchQuery, setPage)
+
   useEffect(() => {
     api.request<Category[]>('/categories', { auth: false })
       .then((data) => setCategories(data || []))
@@ -36,6 +41,7 @@ export default function AdminProductsPage() {
 
   // Load admin products
   function loadProducts() {
+    const currentRequest = ++requestId.current
     setLoading(true)
     setError('')
 
@@ -47,12 +53,19 @@ export default function AdminProductsPage() {
 
     api.request<ProductPage>(`/products/admin?${params.toString()}`)
       .then((res) => {
+        if (currentRequest !== requestId.current) return
+        if (page > 0 && page >= res.totalPages) {
+          setPage(Math.max(0, res.totalPages - 1))
+          return
+        }
         setProductData(res)
       })
       .catch((err) => {
+        if (currentRequest !== requestId.current) return
         setError(getError(err))
       })
       .finally(() => {
+        if (currentRequest !== requestId.current) return
         setLoading(false)
       })
   }
@@ -239,40 +252,12 @@ export default function AdminProductsPage() {
 
   return (
     <>
-      <div className="section-heading">
-        <div>
-          <div className="breadcrumb">Quản trị <Icon name="chevron" size={13}/> Thực đơn</div>
-          <h1 id="page-title" tabIndex={-1}>Quản lý sản phẩm</h1>
-          <p>Thêm mới món, cập nhật giá bán, hình ảnh và trạng thái còn/hết hàng.</p>
-        </div>
-        <span className="section-icon"><Icon name="cup" size={25}/></span>
-      </div>
+      <h1 id="page-title" className="sr-only" tabIndex={-1}>Quản lý sản phẩm</h1>
 
       {error && <Notice kind="error">{error}</Notice>}
       {success && <Notice kind="success">{success}</Notice>}
 
       <section className="content-card">
-        {/* Toolbar & Filter */}
-        <div className="customer-toolbar" style={{ marginBottom: 16 }}>
-          <div>
-            <h2>Danh sách đồ uống</h2>
-            <span>{productData?.totalElements ?? 0} sản phẩm</span>
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Button icon={<ReloadOutlined />} onClick={loadProducts} loading={loading}>
-              Làm mới
-            </Button>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={openCreateModal}
-              style={{ background: '#b3261e', borderColor: '#b3261e' }}
-            >
-              Thêm món mới
-            </Button>
-          </div>
-        </div>
-
         {/* Filter bar */}
         <form onSubmit={handleSearch} style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <Input
@@ -281,7 +266,7 @@ export default function AdminProductsPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             allowClear
             prefix={<SearchOutlined style={{ color: '#aaa' }} />}
-            style={{ width: 280 }}
+            style={{ flex: '1 1 240px', minWidth: 0 }}
           />
 
           <Select
@@ -297,8 +282,16 @@ export default function AdminProductsPage() {
             ]}
           />
 
-          <Button type="primary" htmlType="submit">
-            Tìm kiếm
+          <Button icon={<ReloadOutlined />} onClick={loadProducts} loading={loading}>
+            Làm mới
+          </Button>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={openCreateModal}
+            style={{ background: '#b3261e', borderColor: '#b3261e' }}
+          >
+            Thêm món mới
           </Button>
         </form>
 
@@ -310,7 +303,7 @@ export default function AdminProductsPage() {
           pagination={false}
         />
 
-        {productData && productData.totalPages > 1 && (
+        {productData && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
             <Pagination
               current={page + 1}
@@ -318,6 +311,9 @@ export default function AdminProductsPage() {
               total={productData.totalElements}
               onChange={(p) => setPage(p - 1)}
               showSizeChanger={false}
+              hideOnSinglePage={false}
+              disabled={loading}
+              showTotal={(total, range) => `Hiển thị ${range[0]}–${range[1]} trên ${total} sản phẩm`}
             />
           </div>
         )}

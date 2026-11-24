@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useLiveSearch } from '../hooks/useLiveSearch'
+import { useEffect, useRef, useState } from 'react'
 import {
   Button,
   Card,
@@ -28,16 +29,20 @@ import { useAuth } from '../context/AuthContext'
 import OrderStatusTag from '../components/orders/OrderStatusTag'
 import type { Order, OrderPage } from '../types'
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 export default function AdminOrdersPage() {
   const { api } = useAuth()
+  const requestId = useRef(0)
+  useEffect(() => () => { requestId.current += 1 }, [api])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [orderData, setOrderData] = useState<OrderPage | null>(null)
 
   // Filters
   const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [page, setPage] = useState(0)
 
@@ -49,34 +54,41 @@ export default function AdminOrdersPage() {
   const [statusForm] = Form.useForm()
   const [submittingStatus, setSubmittingStatus] = useState(false)
 
+  useLiveSearch(search, query, setQuery, setPage)
+
   function fetchOrders() {
+    const currentRequest = ++requestId.current
     setLoading(true)
     setError('')
     const params = new URLSearchParams()
-    if (search.trim()) params.set('search', search.trim())
+    if (query) params.set('search', query)
     if (statusFilter) params.set('status', statusFilter)
     params.set('page', String(page))
     params.set('size', '15')
 
     api.request<OrderPage>(`/orders/admin?${params.toString()}`)
       .then((res) => {
+        if (currentRequest !== requestId.current) return
         setOrderData(res)
       })
       .catch((err) => {
+        if (currentRequest !== requestId.current) return
         setError(getError(err))
       })
       .finally(() => {
+        if (currentRequest !== requestId.current) return
         setLoading(false)
       })
   }
 
   useEffect(() => {
     fetchOrders()
-  }, [api, page, statusFilter])
+  }, [api, page, statusFilter, query, attempt])
 
   function handleSearchSubmit() {
     setPage(0)
-    fetchOrders()
+    setQuery(search.trim())
+    setAttempt(value => value + 1)
   }
 
   function openEditModal(order: Order) {
@@ -202,19 +214,11 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="admin-orders-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <div>
-          <Title level={3} style={{ margin: 0, fontWeight: 700 }}>Quản lý đơn hàng</Title>
-          <Text type="secondary">Theo dõi, xác nhận và cập nhật tiến độ giao đồ uống</Text>
-        </div>
-        <Button icon={<ReloadOutlined />} onClick={fetchOrders}>Làm mới</Button>
-      </div>
-
       {error && <Notice kind="error">{error}</Notice>}
 
       <Card style={{ marginBottom: 16 }}>
         <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} sm={12} md={8}>
+          <Col xs={24} sm={12} md={12}>
             <Input
               placeholder="Tìm theo mã đơn, tên hoặc SĐT khách…"
               value={search}
@@ -224,7 +228,7 @@ export default function AdminOrdersPage() {
               allowClear
             />
           </Col>
-          <Col xs={24} sm={8} md={6}>
+          <Col xs={24} sm={12} md={8}>
             <Select
               style={{ width: '100%' }}
               value={statusFilter}
@@ -243,14 +247,8 @@ export default function AdminOrdersPage() {
               ]}
             />
           </Col>
-          <Col xs={24} sm={4} md={4}>
-            <Button
-              type="primary"
-              onClick={handleSearchSubmit}
-              style={{ background: '#b3261e', borderColor: '#b3261e', width: '100%' }}
-            >
-              Tìm kiếm
-            </Button>
+          <Col xs={12} sm={12} md={4}>
+            <Button block icon={<ReloadOutlined />} onClick={fetchOrders}>Làm mới</Button>
           </Col>
         </Row>
       </Card>
@@ -263,7 +261,7 @@ export default function AdminOrdersPage() {
         pagination={false}
       />
 
-      {orderData && orderData.totalPages > 1 && (
+      {orderData && (
         <div style={{ textAlign: 'right', marginTop: 16 }}>
           <Pagination
             current={page + 1}
@@ -271,6 +269,9 @@ export default function AdminOrdersPage() {
             total={orderData.totalElements}
             onChange={(p) => setPage(p - 1)}
             showSizeChanger={false}
+            hideOnSinglePage={false}
+            disabled={loading}
+            showTotal={(total, range) => `Hiển thị ${range[0]}–${range[1]} trên ${total} đơn hàng`}
           />
         </div>
       )}

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Avatar, Badge, Button, Spin } from 'antd'
+import { Avatar, Badge, Button, Dropdown, Spin } from 'antd'
 import { ShoppingCartOutlined } from '@ant-design/icons'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { CartProvider, useCart } from './context/CartContext'
@@ -64,47 +64,30 @@ function LandingPage({ dialogOpen = false }: { dialogOpen?: boolean }) {
 
 function AccountLayout({
   path,
-  onLogout,
-  pending,
   children,
 }: {
   path: string
-  onLogout: () => void
-  pending: boolean
   children: ReactNode
 }) {
   const { session } = useAuth()
   const isAdmin = session?.user.roles.includes('ADMIN')
-  const name = session?.user.fullName.trim().split(/\s+/).at(-1) || 'bạn'
+  const isAdminArea = path === '/admin' || path.startsWith('/admin/')
 
   return (
     <main id="main-content" className="account-layout">
       <aside className="account-sidebar">
-        <div className="sidebar-welcome">
-          <Avatar className="sidebar-avatar" size={62}>
-            {name.charAt(0).toUpperCase()}
-          </Avatar>
-          <span>Chào {name},</span>
-          <strong>Mừng bạn trở lại.</strong>
-          <small>{isAdmin ? 'Không gian quản trị' : 'Không gian của bạn'}</small>
-        </div>
 
-        <nav aria-label="Tài khoản" className="account-nav">
+        <nav aria-label={isAdminArea ? 'Quản trị' : 'Tài khoản'} className="account-nav">
+          {!isAdminArea && <>
           <Link
             href="/account"
             className={path === '/account' ? 'active' : ''}
             aria-current={path === '/account' ? 'page' : undefined}
           >
-            <Icon name="user" />Thông tin cá nhân<Icon name="chevron" size={15} />
+            <Icon name="user" />Thông tin cá nhân
           </Link>
 
-          <Link
-            href="/account/orders"
-            className={path === '/account/orders' || orderDetailId(path) !== null ? 'active' : ''}
-            aria-current={path === '/account/orders' ? 'page' : orderDetailId(path) !== null ? 'location' : undefined}
-          >
-            <Icon name="cup" />Đơn hàng của tôi<Icon name="chevron" size={15} />
-          </Link>
+
 
           {session?.user.passwordLoginEnabled !== false && (
             <Link
@@ -112,60 +95,46 @@ function AccountLayout({
               className={path === '/account/password' ? 'active' : ''}
               aria-current={path === '/account/password' ? 'page' : undefined}
             >
-              <Icon name="lock" />Đổi mật khẩu<Icon name="chevron" size={15} />
+              <Icon name="lock" />Đổi mật khẩu
             </Link>
           )}
 
-          {isAdmin && (
+          </>}
+
+          {isAdmin && isAdminArea && (
             <>
               <Link
                 href="/admin/orders"
-                className={path === '/admin/orders' ? 'active' : ''}
-                aria-current={path === '/admin/orders' ? 'page' : undefined}
+                className={path === '/admin' || path === '/admin/orders' ? 'active' : ''}
+                aria-current={path === '/admin' || path === '/admin/orders' ? 'page' : undefined}
               >
-                <Icon name="cup" />Quản lý đơn hàng<Icon name="chevron" size={15} />
+                <Icon name="cup" />Quản lý đơn hàng
               </Link>
               <Link
                 href="/admin/products"
                 className={path === '/admin/products' ? 'active' : ''}
                 aria-current={path === '/admin/products' ? 'page' : undefined}
               >
-                <Icon name="cup" />Quản lý sản phẩm<Icon name="chevron" size={15} />
+                <Icon name="cup" />Quản lý sản phẩm
               </Link>
               <Link
                 href="/admin/categories"
                 className={path === '/admin/categories' ? 'active' : ''}
                 aria-current={path === '/admin/categories' ? 'page' : undefined}
               >
-                <Icon name="shield" />Quản lý danh mục<Icon name="chevron" size={15} />
+                <Icon name="shield" />Quản lý danh mục
               </Link>
               <Link
                 href="/admin/customers"
                 className={path === '/admin/customers' ? 'active' : ''}
                 aria-current={path === '/admin/customers' ? 'page' : undefined}
               >
-                <Icon name="users" />Tài khoản khách hàng<Icon name="chevron" size={15} />
+                <Icon name="users" />Tài khoản khách hàng
               </Link>
             </>
           )}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="sidebar-coffee">
-            <Icon name="cup" size={29} />
-            <p>Một ngày đẹp trời<br />bắt đầu từ một ly cà phê.</p>
-          </div>
-          <Button
-            type="text"
-            className="account-logout"
-            onClick={onLogout}
-            loading={pending}
-            disabled={pending}
-          >
-            <Icon name="logout" size={18} />
-            {pending ? 'Đang đăng xuất…' : 'Đăng xuất'}
-          </Button>
-        </div>
       </aside>
 
       <div className="account-content">{children}</div>
@@ -181,7 +150,7 @@ function Application() {
   const { items, isCartOpen, setIsCartOpen } = useCart()
   const productCount = new Set(items.map(item => item.productId)).size
   const [loggingOut, setLoggingOut] = useState(false)
-  const isPrivate = path.startsWith('/account') || path.startsWith('/admin')
+  const isPrivate = path.startsWith('/account') || path.startsWith('/admin') || path === '/oder' || detailOrderId !== null
   const view = path.slice(1)
   const isAuth = ['login', 'register', 'forgot-password', 'reset-password'].includes(view)
 
@@ -194,6 +163,7 @@ function Application() {
 
   useEffect(() => {
     const titles: Record<string, string> = {
+      '/admin': 'Trang quản trị',
       '/': 'Trang chủ',
       '/menu': 'Thực đơn',
       '/cart': 'Giỏ hàng',
@@ -202,7 +172,7 @@ function Application() {
       '/forgot-password': 'Quên mật khẩu',
       '/reset-password': 'Đặt lại mật khẩu',
       '/account': 'Thông tin cá nhân',
-      '/account/orders': 'Đơn hàng của tôi',
+      '/oder': 'Đơn hàng của tôi',
       '/account/password': 'Đổi mật khẩu',
       '/admin/orders': 'Quản lý đơn hàng',
       '/admin/products': 'Quản lý sản phẩm',
@@ -237,21 +207,28 @@ function Application() {
     page = <CartPage />
   } else if (/^\/products\/[1-9]\d*$/.test(path) && Number.isSafeInteger(Number(path.split('/')[2]))) {
     page = <ProductDetailPage key={path} id={Number(path.split('/')[2])}/>
+  } else if (path === '/account/orders' || /^\/account\/orders\/[1-9]\d*$/.test(path)) {
+    page = <Redirect to={path.replace('/account/orders', '/oder')} />
+  } else if (path === '/oder' || detailOrderId !== null) {
+    page = <main id="main-content" className="order-page-container">
+      {detailOrderId !== null
+        ? <OrderDetailPage key={`${session?.user.id}-${getGeneration()}-${detailOrderId}`} orderId={detailOrderId}/>
+        : <OrdersPage key={`${session?.user.id}-${getGeneration()}`} />}
+    </main>
   } else if (
     path === '/account' ||
-    path === '/account/orders' ||
-    detailOrderId !== null ||
     path === '/account/password' ||
+    path === '/admin' ||
     path === '/admin/orders' ||
     path === '/admin/customers' ||
     path === '/admin/products' ||
     path === '/admin/categories'
   ) {
     page = (
-      <AccountLayout path={path} onLogout={signOut} pending={loggingOut}>
+      <AccountLayout path={path}>
         {path.startsWith('/admin') ? (
           session?.user.roles.includes('ADMIN') ? (
-            path === '/admin/orders' ? <AdminOrdersPage />
+            path === '/admin' || path === '/admin/orders' ? <AdminOrdersPage />
             : path === '/admin/products' ? <AdminProductsPage />
             : path === '/admin/categories' ? <AdminCategoriesPage />
             : <CustomersPage />
@@ -263,10 +240,6 @@ function Application() {
               <Button type="primary" href="/account">Về tài khoản của tôi</Button>
             </div>
           )
-        ) : detailOrderId !== null ? (
-          <OrderDetailPage key={`${session?.user.id}-${getGeneration()}-${detailOrderId}`} orderId={detailOrderId}/>
-        ) : path === '/account/orders' ? (
-          <OrdersPage key={`${session?.user.id}-${getGeneration()}`} />
         ) : (
           <AccountPage key={path} password={path.endsWith('/password')} />
         )}
@@ -312,10 +285,37 @@ function Application() {
 
             <nav className="header-nav" aria-label="Tài khoản">
               {session ? (
-                <Link className="header-account" href="/account">
-                  <Icon name="user" size={17} />
-                  <span>{session.user.fullName}</span>
-                </Link>
+                <Dropdown
+                  trigger={['hover', 'click']}
+                  placement="bottomRight"
+                  menu={{
+                    className: 'account-dropdown-menu',
+                    items: [
+                      ...(session.user.roles.includes('ADMIN')
+                        ? [{ key: 'admin', icon: <Icon name="shield" size={18} />, label: <Link href="/admin">Trang quản trị</Link> }]
+                        : []),
+                      { key: 'orders', icon: <Icon name="cup" size={18} />, label: <Link href="/oder">Đơn hàng của tôi</Link> },
+                      { key: 'profile', icon: <Icon name="user" size={18} />, label: <Link href="/account">Hồ sơ cá nhân</Link> },
+                      ...(session.user.passwordLoginEnabled !== false
+                        ? [{ key: 'password', icon: <Icon name="lock" size={18} />, label: <Link href="/account/password">Đổi mật khẩu</Link> }]
+                        : []),
+                      { type: 'divider' as const },
+                      { key: 'logout', icon: <Icon name="logout" size={18} />, label: loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất', disabled: loggingOut },
+                    ],
+                    onClick: ({ key }) => { if (key === 'logout') void signOut() },
+                  }}
+                >
+                  <button className="account-menu-trigger" type="button" aria-label={`Menu tài khoản ${session.user.fullName}`}>
+                    <Avatar className="account-menu-avatar" size={42}>
+                      {session.user.fullName.trim().split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase() || 'U'}
+                    </Avatar>
+                    <span className="account-menu-identity">
+                      <strong>{session.user.fullName}</strong>
+                      <small>{session.user.roles.includes('ADMIN') ? 'Quản trị viên' : 'Khách hàng'}</small>
+                    </span>
+                    <span className="account-menu-chevron"><Icon name="chevron" size={14} /></span>
+                  </button>
+                </Dropdown>
               ) : (
                 <>
                   <Link href="/login" className={path === '/login' ? 'active' : ''}>Đăng nhập</Link>

@@ -95,9 +95,9 @@ export default function AccountPage({ password = false }: { password?: boolean }
   }
 
   return <>
-    <div className="section-heading"><div><h1 id="page-title" tabIndex={-1}>{password ? 'Đổi mật khẩu' : 'Thông tin cá nhân'}</h1></div><span className="section-icon"><Icon name={password ? 'lock' : 'user'} size={25}/></span></div>
+    <h1 id="page-title" className="sr-only" tabIndex={-1}>{password ? 'Đổi mật khẩu' : 'Thông tin cá nhân'}</h1>
     <section className="content-card profile-card">
-      {password && <div className="card-heading"><h2>Cập nhật mật khẩu</h2><span>Bảo mật tài khoản</span></div>}
+
       {error && <Notice>{error}</Notice>}
       {success && <Notice kind="success">{success}</Notice>}
       {password && session?.user.passwordLoginEnabled === false ? <Notice kind="info">Tài khoản này đăng nhập bằng Google. Bạn quản lý mật khẩu và khôi phục tài khoản tại <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">Tài khoản Google</a>.</Notice> : loading ? <div className="loading-state" role="status"><Spin/>Đang tải thông tin…</div> : <form onSubmit={submit}>
