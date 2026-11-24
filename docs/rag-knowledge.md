@@ -2,6 +2,8 @@
 
 Admin truy cập `/admin/knowledge` từ menu quản trị. Tải PDF/DOCX/TXT/MD (UTF-8), giữ tên tệp gốc, tải bản gốc, xóa tài liệu, thử lại lập chỉ mục và tra cứu ngữ nghĩa có trích nguồn. Chức năng này chuẩn bị và truy xuất tri thức; chưa triển khai hội thoại sinh câu trả lời.
 
+Có thể chọn tối đa 20 tệp trong một lần tải lên, mỗi tệp tối đa 10 MiB. Giao diện hiển thị kết quả riêng, tiếp tục tải các tệp còn lại khi một tệp lỗi và cho thử lại riêng các tệp chưa thành công. Tên tài liệu giữ nguyên tên gốc của tệp.
+
 ## Pipeline
 
 Tệp → kiểm tra/trích xuất → chia đoạn có overlap → lưu MySQL → hàng đợi bền vững → Gemini embedding → Qdrant → trạng thái sẵn sàng.

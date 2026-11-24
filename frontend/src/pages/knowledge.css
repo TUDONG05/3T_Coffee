@@ -20,6 +20,12 @@
 .knowledge-form { margin-top:20px; }
 .knowledge-form input[type=file] { width:100%; padding:10px; border:1px dashed #cbd5e1; font:inherit; font-size:13px; }
 .knowledge-selected-file { font-size:12px; color:#475569; margin:8px 0 0; overflow-wrap:anywhere; }
+.knowledge-upload-list { list-style:none; padding:0; margin:12px 0 0; max-height:280px; overflow-y:auto; }
+.knowledge-upload-list li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 0; border-bottom:1px solid #edf0f4; }
+.knowledge-upload-list li>div { flex:1; min-width:0; }
+.knowledge-upload-list li span { overflow-wrap:anywhere; }
+.knowledge-upload-list small { display:block; color:#64748b; }
+.knowledge-upload-list li p { flex-basis:100%; margin:0; color:#b3261e; font-size:12px; }
 .knowledge-details { margin-top:18px; }
 .knowledge-preview { margin:12px 0; max-height:400px; overflow-y:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font:inherit; font-size:13px; line-height:1.7; }
 .knowledge-subheading { margin:20px 0 10px; font-size:15px; font-weight:600; }

@@ -5,6 +5,8 @@ import { DeleteOutlined, DownloadOutlined, EyeOutlined, FileTextOutlined, Reload
 import { useAuth } from '../context/AuthContext'
 import { getError } from '../components/ui'
 import { ApiError } from '../services/api'
+import { prepareKnowledgeFiles, uploadKnowledgeFiles } from '../services/knowledgeUpload'
+import type { KnowledgeUploadEntry } from '../services/knowledgeUpload'
 import './knowledge.css'
 
 type DocumentStatus = 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED' | 'DELETING'
@@ -45,7 +47,7 @@ export default function AdminKnowledgePage() {
   const [configError, setConfigError] = useState('')
   const [uploadOpen, setUploadOpen] = useState(false)
   const [description, setDescription] = useState('')
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<KnowledgeUploadEntry[]>([])
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -111,30 +113,40 @@ export default function AdminKnowledgePage() {
 
   function refresh() { setRevision(value => value + 1) }
   function openUpload() {
-    setUploadOpen(true); setDescription(''); setFile(null); setFormError('')
+    setUploadOpen(true); setDescription(''); setFiles([]); setFormError('')
     if (fileInput.current) fileInput.current.value = ''
   }
-  function chooseFile(selected?: File) {
-    setFormError(''); setFile(null)
-    if (!selected) return
-    if (!/\.(pdf|docx|txt|md)$/i.test(selected.name)) { setFormError('Chỉ hỗ trợ PDF, DOCX, TXT và Markdown (.md).'); return }
-    if (!selected.size || selected.size > 10 * 1024 * 1024) { setFormError('Chọn tệp có nội dung, dung lượng tối đa 10 MB.'); return }
-    setFile(selected)
+  function chooseFiles(selected: FileList | null) {
+    setFormError('')
+    try { setFiles(prepareKnowledgeFiles(Array.from(selected ?? []))) }
+    catch (failure) { setFiles([]); setFormError(getError(failure)) }
   }
   async function save() {
     if (mutationFlight.current) return
-    if (!file) { setFormError('Vui lòng chọn tài liệu để tải lên.'); return }
+    if (!files.some(entry => ['waiting', 'failed'].includes(entry.status))) {
+      setFormError('Chọn ít nhất một tệp hợp lệ chưa được tải lên.'); return
+    }
     mutationFlight.current = true; setSaving(true); setFormError('')
     const generation = getGeneration()
+    const current = () => mounted.current && generation === getGeneration()
     try {
-      const body = new FormData()
-      body.append('file', file!); body.append('title', file!.name.slice(0, 200)); body.append('description', description.trim())
-      await api.request('/knowledge/documents', { method: 'POST', body })
-      if (!mounted.current || generation !== getGeneration()) return
-      setInput(''); setQuery(''); setPage(0)
-      setUploadOpen(false); setNotice('Đã lưu tài liệu. Hệ thống sẽ tạo embedding và lập chỉ mục.'); refresh()
-    } catch (failure) { if (mounted.current && generation === getGeneration()) setFormError(getError(failure)) }
-    finally { mutationFlight.current = false; if (mounted.current && generation === getGeneration()) setSaving(false) }
+      const result = await uploadKnowledgeFiles(files, async file => {
+        const body = new FormData()
+        body.append('file', file); body.append('title', file.name.slice(0, 200)); body.append('description', description.trim())
+        await api.request('/knowledge/documents', { method: 'POST', body })
+        if (current()) refresh()
+      }, current, setFiles)
+      if (!current()) return
+      const uploaded = result.filter(entry => entry.status === 'uploaded').length
+      const failed = result.filter(entry => entry.status === 'failed').length
+      const invalid = result.filter(entry => entry.status === 'invalid').length
+      if (uploaded) {
+        setInput(''); setQuery(''); setPage(0)
+        setNotice(`Đã tải lên ${uploaded} tệp. Hệ thống sẽ tạo embedding và lập chỉ mục.`)
+        refresh()
+      }
+      if (failed || invalid) setFormError(`${failed ? `${failed} tệp tải lên lỗi. Có thể thử lại riêng các tệp lỗi.` : ''} ${invalid ? `${invalid} tệp không hợp lệ, vui lòng kiểm tra danh sách.` : ''}`.trim())
+    } finally { mutationFlight.current = false; if (current()) setSaving(false) }
   }
   async function act(document: KnowledgeDocument, action: 'delete' | 'reindex' | 'download') {
     if (mutationFlight.current) return
@@ -202,14 +214,20 @@ export default function AdminKnowledgePage() {
       <Table<KnowledgeDocument> className="knowledge-table" tableLayout="fixed" columns={columns} dataSource={data?.content ?? []} rowKey="id" loading={loading} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query ? 'Không tìm thấy tài liệu phù hợp' : 'Chưa có tài liệu tri thức'}/> }} pagination={{ current: page + 1, pageSize, total: data?.totalElements ?? 0, hideOnSinglePage: false, showSizeChanger: true, pageSizeOptions: [10, 20, 50], disabled: loading, onChange: (next, size) => { setPage(size === pageSize ? next - 1 : 0); setPageSize(size) }, showTotal: (total, range) => `Hiển thị ${range[0]}–${range[1]} trên ${total} tài liệu` }}/>
       {config && <div className="knowledge-config"><Tag color={config.embeddingConfigured ? 'success' : 'warning'}>Gemini: {config.embeddingConfigured ? config.embeddingModel : 'Chưa cấu hình'}</Tag><Tag color={config.vectorStoreConfigured ? 'success' : 'warning'}>Qdrant: {config.vectorStoreConfigured ? 'Đã cấu hình' : 'Chưa cấu hình'}</Tag>{config.embeddingConfigured && <span>{config.dimensions} chiều</span>}</div>}
     </div>
-    <Modal open={uploadOpen} title="Tải tài liệu tri thức" onCancel={() => { if (!saving) setUploadOpen(false) }} onOk={() => void save()} okText="Tải lên và lập chỉ mục" cancelText="Hủy" confirmLoading={saving} closable={!saving} keyboard={!saving} mask={{ closable: !saving }} destroyOnHidden>
+    <Modal open={uploadOpen} title="Tải tài liệu tri thức" onCancel={() => { if (!saving) setUploadOpen(false) }} onOk={() => void save()} okText={saving ? 'Đang tải lên…' : files.some(entry => entry.status === 'failed') ? 'Thử lại tệp lỗi' : 'Tải lên và lập chỉ mục'} okButtonProps={{ disabled: !files.some(entry => ['waiting', 'failed'].includes(entry.status)) }} cancelText={files.some(entry => entry.status === 'uploaded') ? 'Đóng' : 'Hủy'} confirmLoading={saving} closable={!saving} keyboard={!saving} mask={{ closable: !saving }} destroyOnHidden>
       {formError && <Alert type="error" showIcon title={formError}/>}
       <Form layout="vertical" className="knowledge-form">
-        <Form.Item label="Tài liệu" required extra="PDF, DOCX, TXT hoặc Markdown (.md), tối đa 10 MB. PDF cần có văn bản có thể chọn/copy.">
-          <input ref={fileInput} id="knowledge-file" type="file" accept=".pdf,.docx,.txt,.md" onChange={event => chooseFile(event.target.files?.[0])} disabled={saving} aria-label="Chọn tài liệu tri thức"/>
-          {file && <p className="knowledge-selected-file">{file.name} · {formatSize(file.size)}</p>}
+        <Form.Item label="Tài liệu" required extra="Chọn tối đa 20 tệp PDF, DOCX, TXT hoặc Markdown (.md), mỗi tệp tối đa 10 MB. PDF cần có văn bản có thể chọn/copy.">
+          <input ref={fileInput} id="knowledge-file" type="file" multiple accept=".pdf,.docx,.txt,.md" onChange={event => chooseFiles(event.target.files)} disabled={saving} aria-label="Chọn nhiều tài liệu tri thức"/>
+          {files.length > 0 && <ul className="knowledge-upload-list" aria-live="polite">{files.map(entry => <li key={entry.id}>
+            <div><span>{entry.file.name}</span><small>{formatSize(entry.file.size)}</small></div>
+            <Tag color={entry.status === 'uploaded' ? 'success' : ['invalid', 'failed'].includes(entry.status) ? 'error' : entry.status === 'uploading' ? 'processing' : 'default'}>
+              {{ waiting: 'Chờ tải', invalid: 'Không hợp lệ', uploading: 'Đang tải', uploaded: 'Đã tải lên', failed: 'Tải lỗi' }[entry.status]}
+            </Tag>
+            {entry.error && <p>{entry.error}</p>}
+          </li>)}</ul>}
         </Form.Item>
-        <Form.Item label="Mô tả" htmlFor="knowledge-description"><Input.TextArea id="knowledge-description" value={description} maxLength={2000} rows={3} onChange={event => setDescription(event.target.value)} disabled={saving}/></Form.Item>
+        <Form.Item label="Mô tả chung (tùy chọn)" htmlFor="knowledge-description"><Input.TextArea id="knowledge-description" value={description} maxLength={2000} rows={3} onChange={event => setDescription(event.target.value)} disabled={saving}/></Form.Item>
       </Form>
     </Modal>
     <Modal open={detail !== null} title={detail?.filename ?? 'Chi tiết tài liệu'} width={760} onCancel={() => { detailRequest.current++; setDetail(null) }} footer={<Button onClick={() => { detailRequest.current++; setDetail(null) }}>Đóng</Button>}>
