@@ -11,11 +11,22 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.HexFormat;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.security.MessageDigest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,8 +41,10 @@ import threet.coffee.order.dto.OrderDtos.UpdateOrderStatusRequest;
 import threet.coffee.order.entity.Order;
 import threet.coffee.order.entity.OrderItem;
 import threet.coffee.order.exception.OrderExceptions.OrderBadRequestException;
+import threet.coffee.order.exception.OrderExceptions.OrderConflictException;
 import threet.coffee.order.exception.OrderExceptions.OrderNotFoundException;
 import threet.coffee.order.repository.OrderRepository;
+import threet.coffee.order.repository.OrderSubmissionStore;
 
 @Service
 public class OrderService {
@@ -40,35 +53,46 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final String paymentUrl;
+    private final CatalogClient catalog;
+    private final OrderSubmissionStore submissions;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OrderService(
             OrderRepository orderRepository,
+            CatalogClient catalog,
+            OrderSubmissionStore submissions,
             @Value("${app.services.payment-url:http://localhost:8085}") String paymentUrl) {
         this.orderRepository = orderRepository;
+        this.catalog = catalog;
+        this.submissions = submissions;
         this.paymentUrl = paymentUrl;
     }
 
     @Transactional
-    public OrderDto createOrder(CreateOrderRequest req, AuthUser user) {
+    public OrderDto createOrder(CreateOrderRequest req, AuthUser user, String requestKey) {
+        if (user == null || user.id() == null) throw new AccessDeniedException("Authentication required");
+        if (requestKey == null || !requestKey.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) {
+            throw new OrderBadRequestException("Mã gửi đơn không hợp lệ.");
+        }
+        String key = requestKey.toLowerCase(Locale.ROOT);
+        String hash;
+        try { hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(objectMapper.writeValueAsBytes(req))); }
+        catch (Exception ex) { throw new IllegalStateException("Cannot fingerprint order", ex); }
+        Long existing = submissions.claim(user.id(), key, hash);
+        if (existing != null) return OrderDto.fromEntity(orderRepository.findById(existing).orElseThrow(), null);
         if (req.items() == null || req.items().isEmpty()) {
             throw new OrderBadRequestException("Đơn hàng phải có ít nhất một món.");
         }
 
-        long subtotal = 0L;
-        for (OrderItemRequest item : req.items()) {
-            if (item.unitPrice() <= 0 || item.quantity() <= 0) {
-                throw new OrderBadRequestException("Giá và số lượng món phải lớn hơn 0.");
-            }
-            subtotal += item.unitPrice() * item.quantity();
-        }
+        List<OrderItemRequest> verifiedItems = verifyItems(req.items());
+        long subtotal = verifiedItems.stream().mapToLong(item -> item.unitPrice() * item.quantity()).sum();
 
         // Free shipping for orders >= 200,000 VND, otherwise 15,000 VND
         long shippingFee = subtotal >= 200000L ? 0L : 15000L;
         long totalAmount = subtotal + shippingFee;
 
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        String orderCode = "ORD-" + dateStr + "-" + (int) (Math.random() * 9000 + 1000);
+        String orderCode = "ORD-" + dateStr + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
 
         String paymentMethod = req.paymentMethod().toUpperCase();
         String initialStatus = "VIETQR".equals(paymentMethod) ? "PENDING" : "CONFIRMED";
@@ -87,7 +111,7 @@ public class OrderService {
         order.setShippingFee(shippingFee);
         order.setTotalAmount(totalAmount);
 
-        for (OrderItemRequest itemReq : req.items()) {
+        for (OrderItemRequest itemReq : verifiedItems) {
             OrderItem item = new OrderItem();
             item.setProductId(itemReq.productId());
             item.setProductName(itemReq.productName());
@@ -100,7 +124,8 @@ public class OrderService {
             order.addItem(item);
         }
 
-        Order saved = orderRepository.save(order);
+        Order saved = orderRepository.saveAndFlush(order);
+        submissions.complete(user.id(), key, saved.getId());
         log.info("Created order: orderCode={}, userId={}, total={}", orderCode, user.id(), totalAmount);
 
         // Initiate payment transaction with payment-service
@@ -109,21 +134,62 @@ public class OrderService {
         return OrderDto.fromEntity(saved, paymentInfo);
     }
 
+    private List<OrderItemRequest> verifyItems(List<OrderItemRequest> requested) {
+        record Line(long productId, String options) {}
+        var snapshots = new HashMap<Long, CatalogClient.ProductSnapshot>();
+        var lines = new LinkedHashMap<Line, OrderItemRequest>();
+        for (OrderItemRequest item : requested) {
+            var product = snapshots.computeIfAbsent(item.productId(), catalog::availableProduct);
+            if (item.unitPrice() != product.price()) throw new OrderConflictException("Giá món đã thay đổi. Vui lòng tải lại giỏ hàng và xác nhận giá mới.");
+            var line = new Line(item.productId(), item.options());
+            int quantity = item.quantity() + (lines.containsKey(line) ? lines.get(line).quantity() : 0);
+            if (quantity > 99) throw new OrderBadRequestException("Số lượng tối đa cho mỗi món và ghi chú là 99.");
+            lines.put(line, new OrderItemRequest(product.id(), product.name(), product.image(), product.category(), product.price(), quantity, item.options()));
+        }
+        return List.copyOf(lines.values());
+    }
+
     @Transactional(readOnly = true)
-    public OrderPageResponse getMyOrders(AuthUser user, Pageable pageable) {
-        Page<Order> page = orderRepository.findByUserId(user.id(), pageable);
+    public OrderPageResponse getMyOrders(AuthUser user, int pageNumber, int size, String status, String search) {
+        if (user == null || user.id() == null || user.id() <= 0) throw new AccessDeniedException("Authentication required");
+        if (pageNumber < 0 || size < 1 || size > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination");
+        String normalizedStatus = status == null || status.isBlank() ? null : status.trim().toUpperCase(Locale.ROOT);
+        if (normalizedStatus != null && !Set.of("PENDING", "CONFIRMED", "PREPARING", "SHIPPING", "COMPLETED", "CANCELLED").contains(normalizedStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid order status");
+        }
+        String query = search == null || search.isBlank() ? null : search.trim();
+        if (query != null && query.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search is too long");
+        if (query != null) query = query.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        var pageable = PageRequest.of(pageNumber, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Page<Order> page = orderRepository.searchHistory(user.id(), normalizedStatus, query, pageable);
+        if (!page.isEmpty()) orderRepository.fetchItemsForOrders(page.getContent().stream().map(Order::getId).toList());
         List<OrderDto> dtos = page.getContent().stream()
-                .map(o -> OrderDto.fromEntity(o, fetchPaymentInfoSilently(o.getId())))
+                .map(o -> OrderDto.fromEntity(o, null))
                 .toList();
         return new OrderPageResponse(dtos, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
+    @Transactional
+    public OrderDto cancelOrder(Long orderId, AuthUser user) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Không tìm thấy đơn hàng."));
+        if (user == null || !order.getUserId().equals(user.id())) {
+            throw new AccessDeniedException("Bạn không có quyền hủy đơn hàng này.");
+        }
+        if ("CANCELLED".equals(order.getStatus())) return OrderDto.fromEntity(order, null);
+        if (!Set.of("PENDING", "CONFIRMED").contains(order.getStatus()) || !"UNPAID".equals(order.getPaymentStatus())) {
+            throw new OrderConflictException("Chỉ được hủy đơn chưa thanh toán và chưa bắt đầu pha chế.");
+        }
+        order.setStatus("CANCELLED");
+        return OrderDto.fromEntity(orderRepository.saveAndFlush(order), null);
+    }
+
     @Transactional(readOnly = true)
-    public OrderDto getOrderById(Long orderId, AuthUser user) {
+    public OrderDto getOrderById(Long orderId, AuthUser user, String bearer) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Không tìm thấy đơn hàng #" + orderId));
         checkAccess(order, user);
-        PaymentInfo paymentInfo = fetchPaymentInfoSilently(order.getId());
+        PaymentInfo paymentInfo = fetchPaymentInfoSilently(order.getId(), bearer);
         return OrderDto.fromEntity(order, paymentInfo);
     }
 
@@ -140,10 +206,11 @@ public class OrderService {
     public void updatePaymentStatusWebhook(PaymentStatusWebhookRequest req) {
         Order order = null;
         if (req.orderId() != null) {
-            order = orderRepository.findById(req.orderId()).orElse(null);
+            order = orderRepository.findByIdForUpdate(req.orderId()).orElse(null);
         }
         if (order == null && req.orderCode() != null) {
             order = orderRepository.findByOrderCode(req.orderCode()).orElse(null);
+            if (order != null) order = orderRepository.findByIdForUpdate(order.getId()).orElse(null);
         }
         if (order == null) {
             log.warn("Webhook received for unknown order: id={}, code={}", req.orderId(), req.orderCode());
@@ -173,9 +240,12 @@ public class OrderService {
 
     @Transactional
     public OrderDto updateOrderStatus(Long orderId, UpdateOrderStatusRequest req) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Không tìm thấy đơn hàng #" + orderId));
 
+        if ("CANCELLED".equals(order.getStatus()) && !"CANCELLED".equalsIgnoreCase(req.status())) {
+            throw new OrderConflictException("Đơn đã hủy không thể chuyển lại sang trạng thái đang xử lý.");
+        }
         order.setStatus(req.status().toUpperCase());
         if (req.paymentStatus() != null && !req.paymentStatus().isBlank()) {
             order.setPaymentStatus(req.paymentStatus().toUpperCase());
@@ -188,8 +258,8 @@ public class OrderService {
     }
 
     private void checkAccess(Order order, AuthUser user) {
-        if (user == null) return;
-        boolean isAdmin = user.roles() != null && user.roles().stream().anyMatch(r -> r.contains("ADMIN"));
+        if (user == null || user.id() == null) throw new AccessDeniedException("Authentication required");
+        boolean isAdmin = user.roles() != null && user.roles().stream().anyMatch(r -> r.equals("ADMIN") || r.equals("ROLE_ADMIN"));
         if (!isAdmin && !user.id().equals(order.getUserId())) {
             throw new AccessDeniedException("Bạn không có quyền truy cập đơn hàng này.");
         }
@@ -250,10 +320,15 @@ public class OrderService {
     }
 
     private PaymentInfo fetchPaymentInfoSilently(Long orderId) {
+        return fetchPaymentInfoSilently(orderId, null);
+    }
+
+    private PaymentInfo fetchPaymentInfoSilently(Long orderId, String bearer) {
         try {
             URI uri = URI.create(paymentUrl + "/api/payments/order/" + orderId);
             HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
             conn.setRequestMethod("GET");
+            if (bearer != null) conn.setRequestProperty("Authorization", bearer);
             conn.setConnectTimeout(1000);
             conn.setReadTimeout(2000);
             if (conn.getResponseCode() == 200) {

@@ -260,7 +260,7 @@ function Application() {
             </div>
           )
         ) : path === '/account/orders' ? (
-          <OrdersPage />
+          <OrdersPage key={`${session?.user.id}-${getGeneration()}`} />
         ) : (
           <AccountPage key={path} password={path.endsWith('/password')} />
         )}

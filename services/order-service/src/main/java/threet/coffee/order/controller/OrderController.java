@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import threet.coffee.order.config.AuthUser;
 import threet.coffee.order.dto.OrderDtos.CreateOrderRequest;
@@ -40,8 +41,9 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<OrderDto> createOrder(
             @Valid @RequestBody CreateOrderRequest request,
-            @AuthenticationPrincipal AuthUser user) {
-        OrderDto order = orderService.createOrder(request, user);
+            @AuthenticationPrincipal AuthUser user,
+            @RequestHeader("Idempotency-Key") String requestKey) {
+        OrderDto order = orderService.createOrder(request, user, requestKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(order);
     }
 
@@ -51,9 +53,17 @@ public class OrderController {
     @GetMapping("/my")
     public ResponseEntity<OrderPageResponse> getMyOrders(
             @AuthenticationPrincipal AuthUser user,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        OrderPageResponse resp = orderService.getMyOrders(user, pageable);
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String search) {
+        OrderPageResponse resp = orderService.getMyOrders(user, page, size, status, search);
         return ResponseEntity.ok(resp);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<OrderDto> cancelOrder(@PathVariable Long id, @AuthenticationPrincipal AuthUser user) {
+        return ResponseEntity.ok(orderService.cancelOrder(id, user));
     }
 
     /**
@@ -62,8 +72,9 @@ public class OrderController {
     @GetMapping("/{id}")
     public ResponseEntity<OrderDto> getOrderById(
             @PathVariable Long id,
-            @AuthenticationPrincipal AuthUser user) {
-        OrderDto order = orderService.getOrderById(id, user);
+            @AuthenticationPrincipal AuthUser user,
+            @RequestHeader(value = "Authorization", required = false) String bearer) {
+        OrderDto order = orderService.getOrderById(id, user, bearer);
         return ResponseEntity.ok(order);
     }
 

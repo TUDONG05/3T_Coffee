@@ -13,6 +13,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
+  idempotencyKey?: string
   method?: string
   body?: unknown
   auth?: boolean
@@ -32,6 +33,8 @@ export function isSession(value: unknown): value is Session {
 }
 
 function errorMessage(status: number, detail: string, path: string) {
+  if (path === '/orders' && (status === 400 || status === 409)) return detail || 'Thông tin đặt hàng đã thay đổi. Vui lòng kiểm tra lại giỏ hàng.'
+  if (status === 409 && /^\/orders\/\d+\/cancel$/.test(path)) return detail || 'Đơn hàng không còn đủ điều kiện hủy. Vui lòng tải lại danh sách.'
   if (path.startsWith('/auth/google')) {
     if (status === 401) return 'Không thể xác minh đăng nhập Google. Vui lòng thử lại.'
     if (status === 403) return 'Tài khoản đang bị khóa. Vui lòng liên hệ quản trị viên.'
@@ -75,6 +78,7 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
     if (token) headers.Authorization = `Bearer ${token}`
+    if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
     if (options.turnstileToken) headers['X-Turnstile-Token'] = options.turnstileToken
     try {
       return await transport(`/api${path}`, {
