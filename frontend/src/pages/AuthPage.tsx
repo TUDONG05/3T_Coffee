@@ -42,7 +42,7 @@ function PasswordAuthPage({ view }: { view: Exclude<AuthView, 'register'> }) {
     if (!isSession(response)) throw new Error('Không thể đọc thông tin đăng nhập từ máy chủ. Vui lòng thử lại.')
     saveSession(response)
     const next = new URLSearchParams(location.search).get('next')
-    navigate(next && (['/cart', '/account', '/oder', '/account/password', '/admin', '/admin/orders', '/admin/products', '/admin/categories', '/admin/customers'].includes(next) || orderDetailId(next) !== null || /^\/products\/[1-9]\d*$/.test(next)) ? next : '/account', true)
+    navigate(next && (['/cart', '/account', '/oder', '/account/password', '/admin', '/admin/orders', '/admin/products', '/admin/categories', '/admin/customers', '/admin/knowledge'].includes(next) || orderDetailId(next) !== null || /^\/products\/[1-9]\d*$/.test(next)) ? next : '/account', true)
     return true
   }
 

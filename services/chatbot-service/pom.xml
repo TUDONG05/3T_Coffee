@@ -5,4 +5,10 @@
     <parent><groupId>threet</groupId><artifactId>coffee-services</artifactId><version>0.0.1-SNAPSHOT</version></parent>
     <artifactId>chatbot-service</artifactId>
     <name>3T Coffee Chatbot Service</name>
+    <dependencies>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
+        <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-mysql</artifactId></dependency>
+        <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8</version></dependency>
+        <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId><version>5.5.1</version></dependency>
+    </dependencies>
 </project>

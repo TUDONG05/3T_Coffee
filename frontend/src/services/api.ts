@@ -13,6 +13,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
+  responseType?: 'json' | 'blob'
   idempotencyKey?: string
   method?: string
   body?: unknown
@@ -75,8 +76,9 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
   let refreshing: Promise<void> | null = null
 
   async function send(path: string, options: RequestOptions, token?: string) {
+    const multipart = typeof FormData !== 'undefined' && options.body instanceof FormData
     const headers: Record<string, string> = { Accept: 'application/json' }
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
     if (token) headers.Authorization = `Bearer ${token}`
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
     if (options.turnstileToken) headers['X-Turnstile-Token'] = options.turnstileToken
@@ -84,8 +86,8 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
       return await transport(`/api${path}`, {
         method: options.method ?? 'GET', headers,
         credentials: 'same-origin',
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: AbortSignal.timeout(15000),
+        body: multipart ? options.body as FormData : options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: AbortSignal.timeout(path.startsWith('/knowledge/') ? 120000 : 15000),
       })
     } catch {
       throw new ApiError('Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0)
@@ -94,6 +96,9 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
 
   async function fail(response: Response, path: string): Promise<never> {
     const problem = await response.json().catch(() => ({})) as { detail?: string, title?: string, retryAfterSeconds?: number }
+    if (path.startsWith('/knowledge/') && response.status !== 401 && response.status !== 403 && typeof problem.detail === 'string') {
+      throw new ApiError(problem.detail, response.status)
+    }
     if (path.startsWith('/cart') && typeof problem.detail === 'string' && response.status !== 401) {
       throw new ApiError(problem.detail, response.status)
     }
@@ -155,7 +160,7 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
     }
     if (!response.ok) return fail(response, path)
     if (response.status === 204) return undefined as T
-    const result = await response.json() as T
+    const result = (options.responseType === 'blob' ? await response.blob() : await response.json()) as T
     verifySession()
     return result
   }

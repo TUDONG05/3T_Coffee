@@ -1,0 +1,54 @@
+﻿.knowledge-page { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.knowledge-card { padding:0; min-width:0; }
+.knowledge-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:20px; }
+.knowledge-toolbar>.ant-input-affix-wrapper { flex:1 1 250px; min-width:180px; }
+.knowledge-table .ant-table-cell { white-space:normal; overflow-wrap:anywhere; padding:16px 12px; }
+.knowledge-table .ant-table-pagination { padding:0 20px; flex-wrap:wrap; gap:8px; }
+.knowledge-document { display:flex; align-items:flex-start; gap:10px; }
+.knowledge-document>svg { flex-shrink:0; color:var(--coffee); margin-top:4px; font-size:20px; }
+.knowledge-document>div { min-width:0; }
+.knowledge-document-link { display:block; text-align:left; padding:0; border:0; background:none; color:#252525; font:inherit; font-weight:600; line-height:1.5; cursor:pointer; overflow-wrap:anywhere; }
+.knowledge-document-link:hover { color:var(--coffee); text-decoration:underline; }
+.knowledge-document-link:focus-visible { outline:2px solid var(--coffee); outline-offset:3px; }
+.knowledge-document span,.knowledge-document p { display:block; font-size:12px; line-height:1.6; color:#64748b; margin:4px 0 0; }
+.knowledge-table .ant-tag { white-space:normal; margin-inline-end:0; max-width:100%; }
+.knowledge-actions { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; }
+.knowledge-actions>.ant-btn { flex:0 1 40px; width:40px; min-width:30px; height:40px; padding:0; }
+.knowledge-row-error { margin:6px 0 0; color:#b3261e; font-size:12px; line-height:1.5; }
+.knowledge-config { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-top:1px solid var(--border); padding:14px 20px; color:#64748b; font-size:12px; }
+.knowledge-config .ant-tag { margin:0; }
+.knowledge-form { margin-top:20px; }
+.knowledge-form input[type=file] { width:100%; padding:10px; border:1px dashed #cbd5e1; font:inherit; font-size:13px; }
+.knowledge-selected-file { font-size:12px; color:#475569; margin:8px 0 0; overflow-wrap:anywhere; }
+.knowledge-upload-list { list-style:none; padding:0; margin:12px 0 0; max-height:280px; overflow-y:auto; }
+.knowledge-upload-list li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 0; border-bottom:1px solid #edf0f4; }
+.knowledge-upload-list li>div { flex:1; min-width:0; }
+.knowledge-upload-list li span { overflow-wrap:anywhere; }
+.knowledge-upload-list small { display:block; color:#64748b; }
+.knowledge-upload-list li p { flex-basis:100%; margin:0; color:#b3261e; font-size:12px; }
+.knowledge-details { margin-top:18px; }
+.knowledge-preview { margin:12px 0; max-height:400px; overflow-y:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font:inherit; font-size:13px; line-height:1.7; }
+.knowledge-subheading { margin:20px 0 10px; font-size:15px; font-weight:600; }
+.knowledge-loading { display:flex; justify-content:center; padding:50px; }
+.knowledge-retrieval-form { display:grid; gap:12px; margin:20px 0; }
+.knowledge-retrieval-form>label { font-size:13px; color:#475569; }
+.knowledge-retrieval-form>.ant-btn { justify-self:end; }
+.knowledge-results { display:grid; gap:12px; margin-top:20px; }
+.knowledge-results article { padding:16px; border:1px solid #e2e8f0; border-radius:6px; }
+.knowledge-results article>div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.knowledge-results small { display:block; color:#64748b; margin:6px 0; overflow-wrap:anywhere; }
+.knowledge-results p { margin:12px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.7; }
+@media (max-width:767px) {
+  .knowledge-toolbar { padding:14px; gap:8px; }
+  .knowledge-toolbar>.ant-input-affix-wrapper { flex-basis:100%; }
+  .knowledge-toolbar>.ant-btn { min-height:44px; flex:1 1 auto; }
+  .knowledge-table .ant-table-thead { display:none; }
+  .knowledge-table .ant-table-row { display:block; border-bottom:1px solid #e2e8f0; padding:8px 14px; }
+  .knowledge-table .ant-table-row>.ant-table-cell { display:block; width:100%; padding:7px 0; border-bottom:0; text-align:left; }
+  .knowledge-table .ant-table-row>.ant-table-cell:nth-child(3)::before { content:'Số đoạn: '; font-weight:600; }
+  .knowledge-table .ant-table-row>.ant-table-cell:nth-child(4)::before { content:'Cập nhật: '; font-weight:600; }
+  .knowledge-table .ant-table-row>.ant-table-cell:last-child .ant-btn { min-width:44px; min-height:44px; }
+  .knowledge-table .ant-pagination-total-text { width:100%; white-space:normal; height:auto; }
+  .knowledge-table .ant-table-pagination { padding:0 14px; }
+  .knowledge-config { padding:14px; }
+}

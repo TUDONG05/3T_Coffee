@@ -17,7 +17,7 @@ Giữ Java 21 và Spring Boot 4.1.2 của dự án ban đầu. Nginx làm API ga
 | payment-service | 8085 | `/api/payments` | coffee_payment | Giao dịch, callback thanh toán, hoàn tiền |
 | chatbot-service | 8086 | `/api/chat`, `/api/knowledge` | coffee_chatbot + Qdrant | Hội thoại, tri thức, Gemini, tool calling, RAG |
 
-`identity-service` đã có API đăng ký với OTP qua email, đăng nhập, đăng xuất, refresh token, quên/đặt lại mật khẩu, hồ sơ và quản trị tài khoản. Đăng ký chỉ tạo tài khoản sau khi xác thực OTP; xem [cấu hình Gmail SMTP](docs/registration-otp.md). Giao diện tài khoản React/Vite nằm trong `frontend/`; xem [hướng dẫn chạy frontend](frontend/README.md). Các service còn lại hiện là bộ khung với health và rào chắn truy cập, chưa triển khai nghiệp vụ sản phẩm, giỏ hàng, đơn hàng, thanh toán hoặc Gemini/RAG. Các biến `app.ai.*`, `app.rag.*`, `app.services.*` mới là hợp đồng cấu hình cho bước tiếp theo.
+`identity-service` đã có API đăng ký với OTP qua email, đăng nhập, đăng xuất, refresh token, quên/đặt lại mật khẩu, hồ sơ và quản trị tài khoản. Đăng ký chỉ tạo tài khoản sau khi xác thực OTP; xem [cấu hình Gmail SMTP](docs/registration-otp.md). Giao diện tài khoản React/Vite nằm trong `frontend/`; xem [hướng dẫn chạy frontend](frontend/README.md). Các service sản phẩm, giỏ hàng, đơn hàng và thanh toán có API nghiệp vụ riêng. `chatbot-service` bổ sung quản lý tài liệu tri thức tại `/admin/knowledge`: tải PDF/DOCX/TXT/MD, embedding Gemini, lập chỉ mục Qdrant và thử truy xuất có nguồn; xem [cấu hình và vận hành RAG](docs/rag-knowledge.md). Hội thoại sinh câu trả lời/tool calling chưa nằm trong phần triển khai này; kiểm chứng Gemini thật cần API key và Qdrant hoạt động.
 
 ## Cấu trúc
 
@@ -75,7 +75,7 @@ Gateway: `http://localhost:8080`; đổi bằng `GATEWAY_PORT` trong `.env`.
 - `GET /api/products` và API nghiệp vụ dự phòng: 403 tới khi có controller và phân quyền.
 - `GET /actuator/env`: gateway trả 404; actuator ngoài health không được chuyển tiếp.
 
-Readiness chatbot chỉ phản ánh JVM/MySQL, chưa kiểm tra Gemini/Qdrant vì chưa có client. Gateway chờ sáu service healthy khi khởi động. Xem log khi chưa truy cập được:
+Readiness chatbot chỉ phản ánh JVM/MySQL, không xác nhận Gemini/Qdrant sẵn sàng; lỗi xử lý tài liệu được hiển thị riêng trên trang quản trị. Gateway chờ sáu service healthy khi khởi động. Xem log khi chưa truy cập được:
 
 ```powershell
 docker compose logs --tail 100 catalog-service catalog-db
