@@ -15,6 +15,7 @@ const CustomersPage = lazy(() => import('./pages/CustomersPage'))
 const AdminProductsPage = lazy(() => import('./pages/AdminProductsPage'))
 const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'))
 const AdminOrdersPage = lazy(() => import('./pages/AdminOrdersPage'))
+const AdminKnowledgePage = lazy(() => import('./pages/AdminKnowledgePage'))
 const OrdersPage = lazy(() => import('./pages/OrdersPage'))
 const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage'))
 const MenuPage = lazy(() => import('./pages/MenuPage'))
@@ -131,6 +132,13 @@ function AccountLayout({
               >
                 <Icon name="users" />Tài khoản khách hàng
               </Link>
+              <Link
+                href="/admin/knowledge"
+                className={path === '/admin/knowledge' ? 'active' : ''}
+                aria-current={path === '/admin/knowledge' ? 'page' : undefined}
+              >
+                <Icon name="leaf" />Tài liệu tri thức
+              </Link>
             </>
           )}
         </nav>
@@ -177,6 +185,7 @@ function Application() {
       '/admin/orders': 'Quản lý đơn hàng',
       '/admin/products': 'Quản lý sản phẩm',
       '/admin/categories': 'Quản lý danh mục',
+      '/admin/knowledge': 'Tài liệu tri thức RAG',
       '/admin/customers': 'Tài khoản khách hàng',
     }
     document.title = `${(detailOrderId !== null ? 'Chi tiết đơn hàng' : /^\/products\/[1-9]\d*$/.test(path) ? 'Chi tiết sản phẩm' : titles[path]) ?? 'Không tìm thấy trang'} | 3T Coffee`
@@ -222,7 +231,8 @@ function Application() {
     path === '/admin/orders' ||
     path === '/admin/customers' ||
     path === '/admin/products' ||
-    path === '/admin/categories'
+    path === '/admin/categories' ||
+    path === '/admin/knowledge'
   ) {
     page = (
       <AccountLayout path={path}>
@@ -231,6 +241,7 @@ function Application() {
             path === '/admin' || path === '/admin/orders' ? <AdminOrdersPage />
             : path === '/admin/products' ? <AdminProductsPage />
             : path === '/admin/categories' ? <AdminCategoriesPage />
+            : path === '/admin/knowledge' ? <AdminKnowledgePage key={`${session?.user.id}-${getGeneration()}`} />
             : <CustomersPage />
           ) : (
             <div className="content-card forbidden">
