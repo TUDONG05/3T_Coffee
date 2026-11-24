@@ -30,7 +30,7 @@ interface ProductDetailModalProps {
 
 export default function ProductDetailModal({ productId, onClose, onOrderNow, standalone = false }: ProductDetailModalProps) {
   const { api, session } = useAuth()
-  const { addToCart, setIsCartOpen } = useCart()
+  const { addToCart, setIsCartOpen, pending: cartPending, loading: cartLoading, error: cartError } = useCart()
   const [product, setProduct] = useState<ProductDetail | null>(null)
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -98,16 +98,16 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow, sta
     }
   }, [productId, api])
 
-  function handleAddToCart() {
+  async function handleAddToCart() {
     if (!product) return
-    addToCart(product, quantity, options.trim() || undefined)
+    if (!await addToCart(product, quantity, options.trim() || undefined)) return
     message.success(`Đã thêm ${quantity} × ${product.name} vào giỏ hàng!`)
     if (!standalone) onClose()
   }
 
-  function handleDirectOrder() {
+  async function handleDirectOrder() {
     if (!product) return
-    addToCart(product, quantity, options.trim() || undefined)
+    if (!await addToCart(product, quantity, options.trim() || undefined)) return
     if (!standalone) onClose()
     if (onOrderNow) {
       onOrderNow(product)
@@ -227,6 +227,7 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow, sta
                     <label htmlFor="product-modal-note">Ghi chú</label>
                     <Input
                       id="product-modal-note"
+                      maxLength={500}
                       placeholder="Ghi chú (ít đá, ít đường…)"
                       value={options}
                       onChange={(e) => setOptions(e.target.value)}
@@ -238,6 +239,7 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow, sta
                       icon={<ShoppingCartOutlined />}
                       size="large"
                       onClick={handleAddToCart}
+                      disabled={cartPending || cartLoading}
                     >
                       Thêm vào giỏ
                     </Button>
@@ -247,10 +249,12 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow, sta
                       size="large"
                       style={{ background: '#b3261e', borderColor: '#b3261e' }}
                       onClick={handleDirectOrder}
+                      disabled={cartPending || cartLoading}
                     >
                       Mua ngay
                     </Button>
                   </div>
+                  {cartError && <Notice>{cartError}</Notice>}
                 </div>
               ) : (
                 <Tag color="default" style={{ fontSize: 13, padding: '4px 8px' }}>

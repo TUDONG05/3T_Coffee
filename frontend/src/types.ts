@@ -94,6 +94,8 @@ export interface RatingSummary {
 
 
 export interface CartItem {
+  id?: number
+  available?: boolean
   productId: number
   name: string
   price: number

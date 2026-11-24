@@ -80,7 +80,7 @@ export default function AccountPage({ password = false }: { password?: boolean }
         })
         if (!active.current || generation !== getGeneration()) return
         setPasswords({ currentPassword: '', newPassword: '', confirmation: '' })
-        setSuccess('Đổi mật khẩu thành công! Bạn có thể tiếp tục sử dụng mà không cần đăng nhập lại.')
+        setSuccess('Đổi mật khẩu thành công.')
       } else {
         const user = await api.request<UserInfo>('/users/me', { method: 'PUT', body: { fullName: profile.fullName.trim(), phone: profile.phone.trim() || null, deliveryAddress: profile.deliveryAddress.trim() || null } })
         if (!active.current || generation !== getGeneration()) return
@@ -95,7 +95,7 @@ export default function AccountPage({ password = false }: { password?: boolean }
   }
 
   return <>
-    <div className="section-heading"><div><h1 id="page-title" tabIndex={-1}>{password ? 'Đổi mật khẩu' : 'Thông tin cá nhân'}</h1>{password && <p>Giữ tài khoản an toàn với một mật khẩu riêng biệt.</p>}</div><span className="section-icon"><Icon name={password ? 'lock' : 'user'} size={25}/></span></div>
+    <div className="section-heading"><div><h1 id="page-title" tabIndex={-1}>{password ? 'Đổi mật khẩu' : 'Thông tin cá nhân'}</h1></div><span className="section-icon"><Icon name={password ? 'lock' : 'user'} size={25}/></span></div>
     <section className="content-card profile-card">
       {password && <div className="card-heading"><h2>Cập nhật mật khẩu</h2><span>Bảo mật tài khoản</span></div>}
       {error && <Notice>{error}</Notice>}
@@ -106,7 +106,6 @@ export default function AccountPage({ password = false }: { password?: boolean }
             <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required maxLength={64} icon="lock" value={passwords.currentPassword} onChange={(e) => setPasswords((prev) => ({ ...prev, currentPassword: e.target.value }))}/>
             <Field label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={64} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,64}" title="8–64 ký tự, có ít nhất một chữ cái và một chữ số" icon="lock" value={passwords.newPassword} onChange={(e) => setPasswords((prev) => ({ ...prev, newPassword: e.target.value }))}/>
             <Field label="Xác nhận mật khẩu mới" name="confirmation" type="password" autoComplete="new-password" required maxLength={64} icon="lock" value={passwords.confirmation} onChange={(e) => setPasswords((prev) => ({ ...prev, confirmation: e.target.value }))}/>
-            <Notice kind="info">Mật khẩu mới cần từ 8–64 ký tự, bao gồm ít nhất một chữ cái và một chữ số.</Notice>
           </> : <>
             <div className="profile-identity"><Avatar size={62}>{session?.user.fullName.trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase() || 'T'}</Avatar><div><strong>{session?.user.fullName}</strong></div></div>
             <Field label="Họ và tên" name="fullName" autoComplete="name" required maxLength={150} value={profile.fullName} error={touched.fullName ? fieldErrors.fullName : undefined} onBlur={() => setTouched(previous => ({ ...previous, fullName: true }))} onChange={(event) => changeProfile('fullName', event.target.value)}/>
@@ -119,6 +118,5 @@ export default function AccountPage({ password = false }: { password?: boolean }
       </form>}
       {error && !password && <Button className="retry-button" onClick={() => setAttempt(attempt + 1)} disabled={pending || loading}>Tải lại thông tin</Button>}
     </section>
-    {password && <p className="account-note"><Icon name="shield" size={17}/> Không chia sẻ mật khẩu hoặc liên kết khôi phục tài khoản với người khác.</p>}
   </>
 }

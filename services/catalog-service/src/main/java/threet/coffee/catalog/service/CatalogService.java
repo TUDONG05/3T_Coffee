@@ -119,13 +119,13 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public ProductPageResponse listProducts(String categorySlug, String q, String sort, int page, int size) {
         String catParam = isBlank(categorySlug) ? null : categorySlug.trim();
-        String qParam   = isBlank(q) ? null : q.trim();
+        String qParam   = literalSearch(q);
         size = Math.min(size, 100);
 
         Sort jpaSort = switch (sort == null ? "" : sort) {
-            case "price-asc"  -> Sort.by(Sort.Direction.ASC,  "price");
-            case "price-desc" -> Sort.by(Sort.Direction.DESC, "price");
-            case "name-asc"   -> Sort.by(Sort.Direction.ASC,  "name");
+            case "price-asc"  -> Sort.by(Sort.Direction.ASC,  "price").and(Sort.by("id"));
+            case "price-desc" -> Sort.by(Sort.Direction.DESC, "price").and(Sort.by("id"));
+            case "name-asc"   -> Sort.by(Sort.Direction.ASC,  "name").and(Sort.by("id"));
             default           -> Sort.by(Sort.Direction.ASC, "category.displayOrder")
                                      .and(Sort.by(Sort.Direction.ASC, "displayOrder"))
                                      .and(Sort.by(Sort.Direction.ASC, "id"));
@@ -146,7 +146,7 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public ProductPageResponse listAdminProducts(String categorySlug, String q, Boolean available, int page, int size) {
         String catParam = isBlank(categorySlug) ? null : categorySlug.trim();
-        String qParam   = isBlank(q) ? null : q.trim();
+        String qParam   = literalSearch(q);
         size = Math.min(size, 100);
 
         Sort jpaSort = Sort.by(Sort.Direction.ASC, "category.displayOrder")
@@ -367,6 +367,12 @@ public class CatalogService {
         String nowhitespace = WHITESPACE.matcher(noAccent.trim()).replaceAll("-");
         String slug = NONLATIN.matcher(nowhitespace).replaceAll("");
         return slug.toLowerCase(Locale.ENGLISH).replaceAll("-+", "-");
+    }
+
+    private static String literalSearch(String query) {
+        if (isBlank(query)) return null;
+        // Preserve the database's case/accent matching while treating LIKE metacharacters literally.
+        return query.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     private static boolean isBlank(String s) {
