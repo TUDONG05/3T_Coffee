@@ -12,6 +12,19 @@ function setup(transport, value = initial) {
   return { client, session: () => session, clear: () => { session = null } }
 }
 
+test('profile validation failures explain the field and keep the current session', async () => {
+  for (const [detail, expected] of [
+    ['Full name must not be blank', /họ và tên/],
+    ['Full name must not exceed 150 characters', /150/],
+    ['Phone must not exceed 30 characters', /30/],
+    ['Phone must contain 9-15 digits and valid formatting', /9–15/],
+  ]) {
+    const { client, session } = setup(async () => json({ detail }, 400))
+    await assert.rejects(client.request('/users/me', { method: 'PUT', body: {} }), expected)
+    assert.equal(session(), initial)
+  }
+})
+
 test('gửi bearer token và đọc response 204 khi cập nhật mật khẩu', async () => {
   const { client } = setup(async (url, options) => {
     assert.equal(url, '/api/users/me/password')

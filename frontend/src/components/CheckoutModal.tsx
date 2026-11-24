@@ -43,7 +43,7 @@ export default function CheckoutModal({
   onOrderSuccess,
 }: CheckoutModalProps) {
   const { session, api } = useAuth()
-  const { clearCart } = useCart()
+  const { consumeOrder, refreshCart } = useCart()
   const [form] = Form.useForm()
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
@@ -66,7 +66,7 @@ export default function CheckoutModal({
   }, [open, session?.user.id, form])
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  const shippingFee = subtotal >= 200000 ? 0 : 15000
+  const shippingFee = items.length === 0 || subtotal >= 200000 ? 0 : 15000
   const totalAmount = subtotal + shippingFee
 
   async function handleSubmit(values: {
@@ -89,6 +89,13 @@ export default function CheckoutModal({
     let submission: CheckoutSubmission | undefined
 
     try {
+      const latest = await refreshCart()
+      for (const item of items) {
+        const current = latest.find(value => value.id === item.id)
+        if (!current || current.available === false || current.quantity !== item.quantity || current.price !== item.price) {
+          throw new Error('Sản phẩm, giá hoặc số lượng đã thay đổi. Vui lòng kiểm tra giỏ hàng và xác nhận lại.')
+        }
+      }
       const orderPayload = {
         customerName: values.customerName.trim(),
         customerPhone: values.customerPhone.trim(),
@@ -116,7 +123,7 @@ export default function CheckoutModal({
       completedRef.current = true
       submission.complete()
       notifyOrderCreated(order)
-      clearCart()
+      await consumeOrder(order.id)
       onClose()
       onOrderSuccess(order)
     } catch (err) {

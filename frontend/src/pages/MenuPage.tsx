@@ -21,10 +21,16 @@ export default function MenuPage() {
   const [productData, setProductData] = useState<ProductPage | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string>('')
+  const [attempt, setAttempt] = useState(0)
+  const [categoryAttempt, setCategoryAttempt] = useState(0)
+  const [categoryError, setCategoryError] = useState('')
+  const [categoriesLoading, setCategoriesLoading] = useState(true)
 
   // Load categories once
   useEffect(() => {
     let cancelled = false
+    setCategoriesLoading(true)
+    setCategoryError('')
     api.request<Category[]>('/categories', { auth: false })
       .then((cats) => {
         if (!cancelled && Array.isArray(cats)) {
@@ -32,16 +38,18 @@ export default function MenuPage() {
         }
       })
       .catch(() => {
-        // Fallback silently if categories fail to load
+        if (!cancelled) setCategoryError('Chưa tải được danh mục.')
       })
+      .finally(() => { if (!cancelled) setCategoriesLoading(false) })
     return () => { cancelled = true }
-  }, [api])
+  }, [api, categoryAttempt])
 
   // Load products when filters change
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     setError('')
+    setProductData(null)
 
     const params = new URLSearchParams()
     if (selectedCategory) params.set('category', selectedCategory)
@@ -53,6 +61,10 @@ export default function MenuPage() {
     api.request<ProductPage>(`/products?${params.toString()}`, { auth: false })
       .then((res) => {
         if (!cancelled) {
+          if (res.totalPages > 0 && page >= res.totalPages) {
+            setPage(res.totalPages - 1)
+            return
+          }
           setProductData(res)
         }
       })
@@ -68,12 +80,13 @@ export default function MenuPage() {
       })
 
     return () => { cancelled = true }
-  }, [api, selectedCategory, searchQuery, sortOption, page])
+  }, [api, selectedCategory, searchQuery, sortOption, page, attempt])
 
   function handleSearch(e?: FormEvent) {
     if (e) e.preventDefault()
     setPage(0)
     setSearchQuery(searchInput.trim())
+    setAttempt(value => value + 1)
   }
 
   function handleCategoryChange(val: string) {
@@ -109,7 +122,7 @@ export default function MenuPage() {
           </div>
           <div className="menu-header-right">
             <span className="product-count">
-              {productData ? `${productData.totalElements} sản phẩm` : ''}
+              {!loading && !error && productData ? `${productData.totalElements} sản phẩm` : ''}
             </span>
           </div>
         </header>
@@ -124,6 +137,7 @@ export default function MenuPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               allowClear
+              onClear={() => { setSearchInput(''); setSearchQuery(''); setPage(0); setAttempt(value => value + 1) }}
               prefix={<SearchOutlined style={{ color: '#aaa' }} />}
             />
           </div>
@@ -135,6 +149,7 @@ export default function MenuPage() {
               value={selectedCategory}
               onChange={handleCategoryChange}
               options={categoryOptions}
+              loading={categoriesLoading}
               popupMatchSelectWidth={false}
             />
           </div>
@@ -155,16 +170,19 @@ export default function MenuPage() {
               type="primary"
               htmlType="submit"
               className="menu-search-btn"
+              loading={loading}
             >
               Tìm kiếm
             </Button>
           </div>
         </form>
 
+        {categoryError && <Notice kind="error">{categoryError} <Button type="link" disabled={categoriesLoading} onClick={() => setCategoryAttempt(value => value + 1)}>Thử lại danh mục</Button></Notice>}
+
         {/* Error Alert */}
         {error && (
           <div className="menu-error">
-            <Notice kind="error">{error}</Notice>
+            <Notice kind="error">{error} <Button type="link" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></Notice>
           </div>
         )}
 
@@ -174,7 +192,7 @@ export default function MenuPage() {
             <Spin size="large" />
             <p>Đang tải thực đơn…</p>
           </div>
-        ) : !productData || productData.content.length === 0 ? (
+        ) : error ? null : !productData || productData.content.length === 0 ? (
           <div className="menu-empty">
             <Empty description="Không tìm thấy món phù hợp" />
           </div>

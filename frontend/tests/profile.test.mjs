@@ -2,6 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { profileValues, validateProfile } from '../src/services/profile.ts'
 
+test('profile length limits match the backend and allow boundary values', () => {
+  const valid = { fullName: 'A'.repeat(150), phone: '123456789' + '-'.repeat(21), deliveryAddress: '' }
+  assert.deepEqual(validateProfile(valid), { fullName: '', phone: '' })
+  assert.ok(validateProfile({ ...valid, fullName: 'A'.repeat(151) }).fullName)
+  assert.ok(validateProfile({ ...valid, phone: valid.phone + '-' }).phone)
+  assert.deepEqual(validateProfile({ ...valid, fullName: '  Tan  ', phone: '  0348901578  ' }), { fullName: '', phone: '' })
+})
+
 test('hồ sơ chuyển các trường tùy chọn trống thành chuỗi để sửa và khôi phục', () => {
   assert.deepEqual(profileValues({ fullName: 'Lê Minh Tân', phone: null, deliveryAddress: null }), {
     fullName: 'Lê Minh Tân', phone: '', deliveryAddress: '',

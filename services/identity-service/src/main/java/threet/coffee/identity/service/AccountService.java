@@ -45,8 +45,9 @@ public class AccountService {
     public UserInfo updateProfile(UpdateProfileRequest request) {
         User user = requireCurrentUser();
         user.setFullName(request.fullName().trim());
-        user.setPhone(request.phone());
-        user.setDeliveryAddress(request.deliveryAddress());
+        // Empty or omitted optional fields preserve the saved contact information.
+        if (request.phone() != null) user.setPhone(request.phone());
+        if (request.deliveryAddress() != null) user.setDeliveryAddress(request.deliveryAddress());
         users.save(user);
         return new UserInfo(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getDeliveryAddress(),
                 List.of(user.getRole().name()), user.getGoogleSub() == null);

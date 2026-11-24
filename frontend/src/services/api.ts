@@ -57,6 +57,12 @@ function errorMessage(status: number, detail: string, path: string) {
   if (/Cannot lock your own account/.test(detail)) return 'Bạn không thể khóa tài khoản của chính mình.'
   if (/Password must/.test(detail)) return 'Mật khẩu cần 8–64 ký tự, có ít nhất một chữ cái và một chữ số.'
   if (/Delivery address must not exceed/.test(detail)) return 'Địa chỉ nhận hàng không được vượt quá 500 ký tự.'
+  if (path === '/users/me') {
+    if (detail === 'Full name must not be blank') return 'Vui lòng nhập họ và tên.'
+    if (detail === 'Full name must not exceed 150 characters') return 'Họ và tên không được vượt quá 150 ký tự.'
+    if (detail === 'Phone must not exceed 30 characters') return 'Số điện thoại không được vượt quá 30 ký tự.'
+    if (detail === 'Phone must contain 9-15 digits and valid formatting') return 'Số điện thoại cần từ 9–15 chữ số và đúng định dạng.'
+  }
   return 'Thông tin chưa hợp lệ. Vui lòng kiểm tra các trường và thử lại.'
 }
 
@@ -88,6 +94,9 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
 
   async function fail(response: Response, path: string): Promise<never> {
     const problem = await response.json().catch(() => ({})) as { detail?: string, title?: string, retryAfterSeconds?: number }
+    if (path.startsWith('/cart') && typeof problem.detail === 'string' && response.status !== 401) {
+      throw new ApiError(problem.detail, response.status)
+    }
     if (['Turnstile verification failed', 'Registration verification failed', 'Password reset verification failed'].includes(problem.title ?? '') && typeof problem.detail === 'string') {
       const retry = typeof problem.retryAfterSeconds === 'number' && Number.isFinite(problem.retryAfterSeconds) ? Math.max(0, problem.retryAfterSeconds) : undefined
       throw new ApiError(problem.detail, response.status, retry)
