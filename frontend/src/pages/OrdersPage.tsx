@@ -1,7 +1,8 @@
+import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Empty, Input, Pagination, Select, Spin } from 'antd'
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { ReloadOutlined } from '@ant-design/icons'
 import { Notice } from '../components/ui'
 import { Link } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
@@ -22,6 +23,8 @@ export default function OrdersPage() {
   const [attempt, setAttempt] = useState(0)
   const { loading, data, error } = useOrderHistory({ page, size: pageSize, status, search }, attempt)
   const actions = useOrderActions(() => setAttempt(value => value + 1))
+  useLiveSearch(input, search, setSearch, setPage)
+
   useEffect(() => { if (data && page > 0 && page >= data.totalPages) setPage(Math.max(0, data.totalPages - 1)) }, [data, page])
   useEffect(() => {
     const created = (event: Event) => {
@@ -46,10 +49,7 @@ export default function OrdersPage() {
 
   const filtered = !!status || !!search
   return <section className="orders-page" aria-labelledby="page-title">
-    <div className="orders-heading">
-      <h1 id="page-title" tabIndex={-1}>Đơn hàng của tôi</h1>
-      <Button onClick={refresh} disabled={loading} icon={<ReloadOutlined/>}>Làm mới</Button>
-    </div>
+    <h1 id="page-title" className="sr-only" tabIndex={-1}>Đơn hàng của tôi</h1>
     <form className="orders-filters" onSubmit={submit}>
       <div className="orders-filter orders-filter-search">
         <label htmlFor="order-history-search">Mã đơn hàng</label>
@@ -63,7 +63,7 @@ export default function OrdersPage() {
           options={[{ value: '', label: 'Tất cả trạng thái' }, ...ORDER_STATUSES]}
           onChange={value => { setStatus(value); setPage(0) }}/>
       </div>
-      <Button type="primary" htmlType="submit" icon={<SearchOutlined/>} loading={loading}>Tìm kiếm</Button>
+      <Button onClick={refresh} disabled={loading} icon={<ReloadOutlined/>}>Làm mới</Button>
     </form>
     {error && <Notice>{error} <Button type="link" onClick={refresh}>Thử lại</Button></Notice>}
     {actions.error && <Notice>{actions.error}</Notice>}

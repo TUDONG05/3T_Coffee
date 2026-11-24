@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Table } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Icon, Notice, getError } from '../components/ui'
+import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import type { Category } from '../types'
 
 export default function AdminCategoriesPage() {
   const { api } = useAuth()
   const [categories, setCategories] = useState<Category[]>([])
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string>('')
   const [success, setSuccess] = useState<string>('')
@@ -23,6 +24,7 @@ export default function AdminCategoriesPage() {
     api.request<Category[]>('/categories', { auth: false })
       .then((data) => {
         setCategories(data || [])
+        setPage(current => Math.min(current, Math.max(1, Math.ceil((data?.length ?? 0) / 10))))
       })
       .catch((err) => {
         setError(getError(err))
@@ -127,24 +129,14 @@ export default function AdminCategoriesPage() {
 
   return (
     <>
-      <div className="section-heading">
-        <div>
-          <div className="breadcrumb">Quản trị <Icon name="chevron" size={13}/> Danh mục</div>
-          <h1 id="page-title" tabIndex={-1}>Quản lý danh mục sản phẩm</h1>
-          <p>Tạo mới, chỉnh sửa và sắp xếp các nhóm đồ uống của quán.</p>
-        </div>
-        <span className="section-icon"><Icon name="cup" size={25}/></span>
-      </div>
+      <h1 id="page-title" className="sr-only" tabIndex={-1}>Quản lý danh mục sản phẩm</h1>
 
       {error && <Notice kind="error">{error}</Notice>}
       {success && <Notice kind="success">{success}</Notice>}
 
       <section className="content-card">
         <div className="customer-toolbar" style={{ marginBottom: 16 }}>
-          <div>
-            <h2>Danh sách danh mục</h2>
-            <span>{categories.length} nhóm đồ uống</span>
-          </div>
+
           <div style={{ display: 'flex', gap: 10 }}>
             <Button icon={<ReloadOutlined />} onClick={loadCategories} loading={loading}>
               Làm mới
@@ -165,7 +157,16 @@ export default function AdminCategoriesPage() {
           columns={columns}
           dataSource={categories}
           loading={loading}
-          pagination={false}
+          pagination={{
+            current: page,
+            pageSize: 10,
+            total: categories.length,
+            hideOnSinglePage: false,
+            showSizeChanger: false,
+            disabled: loading,
+            onChange: setPage,
+            showTotal: (total, range) => `Hiển thị ${range[0]}–${range[1]} trên ${total} danh mục`,
+          }}
         />
       </section>
 

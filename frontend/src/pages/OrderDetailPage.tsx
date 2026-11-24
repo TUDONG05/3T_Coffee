@@ -23,9 +23,9 @@ export default function OrderDetailPage({ orderId }: { orderId: number }) {
   const message = status === 403 ? 'Bạn không có quyền xem đơn hàng này.'
     : status === 404 ? 'Không tìm thấy đơn hàng.' : error
   return <section className="orders-page" aria-labelledby="page-title">
-    <Link className="order-detail-back" href="/account/orders">← Quay lại đơn hàng của tôi</Link>
     <div className="orders-heading">
-      <h1 id="page-title" tabIndex={-1}>Chi tiết đơn hàng</h1>
+      <Link className="order-detail-back" href="/oder">← Quay lại đơn hàng của tôi</Link>
+      <h1 id="page-title" className="sr-only" tabIndex={-1}>Chi tiết đơn hàng</h1>
       <Button icon={<ReloadOutlined/>} onClick={refresh} disabled={loading || refreshing || actions.disabled}>Làm mới</Button>
     </div>
     {actions.error && <Notice>{actions.error}</Notice>}

@@ -50,14 +50,11 @@ export default function CartPage() {
 
   function orderSuccess(order: Order) {
     if (order.paymentMethod === 'VIETQR' && order.paymentInfo) setCreatedOrder(order)
-    else navigate('/account/orders')
+    else navigate('/oder')
   }
 
   return <main id="main-content" className="cart-page">
-    <header className="cart-heading">
-      <h1 id="page-title" tabIndex={-1}>Giỏ hàng</h1>
-      <p>Kiểm tra và quản lý các sản phẩm trong giỏ hàng của bạn.</p>
-    </header>
+    <h1 id="page-title" className="sr-only" tabIndex={-1}>Giỏ hàng</h1>
     {error && <Notice>{error} <Button type="link" onClick={() => location.reload()}>Tải lại giỏ hàng</Button></Notice>}
     {!session ? <div className="cart-empty"><p>Đăng nhập để xem giỏ hàng đã lưu của bạn.</p><Link href="/login?next=/cart" className="cart-continue">Đăng nhập</Link></div> : loading ? <div className="cart-empty" role="status"><Spin/><p>Đang tải giỏ hàng…</p></div> : items.length === 0 && !error ? <div className="cart-empty">
       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Giỏ hàng của bạn đang trống"/>
@@ -117,6 +114,6 @@ export default function CartPage() {
       </div>
     </>}
     <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} items={selectedItems} onOrderSuccess={orderSuccess}/>
-    {createdOrder && <VietQRModal open onClose={() => { setCreatedOrder(null); navigate('/account/orders') }} paymentInfo={createdOrder.paymentInfo || null} orderCode={createdOrder.orderCode} amount={createdOrder.totalAmount} onPaymentSuccess={() => {}}/>}
+    {createdOrder && <VietQRModal open onClose={() => { setCreatedOrder(null); navigate('/oder') }} paymentInfo={createdOrder.paymentInfo || null} orderCode={createdOrder.orderCode} amount={createdOrder.totalAmount} onPaymentSuccess={() => {}}/>}
   </main>
 }

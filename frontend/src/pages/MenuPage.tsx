@@ -1,3 +1,4 @@
+import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Card, Col, Empty, Input, Pagination, Row, Select, Spin } from 'antd'
@@ -27,6 +28,8 @@ export default function MenuPage() {
   const [categoriesLoading, setCategoriesLoading] = useState(true)
 
   // Load categories once
+  useLiveSearch(searchInput, searchQuery, setSearchQuery, setPage)
+
   useEffect(() => {
     let cancelled = false
     setCategoriesLoading(true)
@@ -115,17 +118,7 @@ export default function MenuPage() {
     <main id="main-content" className="menu-page">
       <div className="menu-container">
         {/* Header Section */}
-        <header className="menu-header">
-          <div className="menu-header-left">
-            <h1 id="page-title" tabIndex={-1}>Thực đơn</h1>
-            <p className="menu-subtitle">Cà phê quen, hương vị bạn thích.</p>
-          </div>
-          <div className="menu-header-right">
-            <span className="product-count">
-              {!loading && !error && productData ? `${productData.totalElements} sản phẩm` : ''}
-            </span>
-          </div>
-        </header>
+        <h1 id="page-title" className="sr-only" tabIndex={-1}>Thực đơn</h1>
 
         {/* Filter Bar */}
         <form className="menu-filter-bar" onSubmit={handleSearch}>
@@ -163,17 +156,6 @@ export default function MenuPage() {
               options={sortOptions}
               popupMatchSelectWidth={false}
             />
-          </div>
-
-          <div className="filter-item filter-action">
-            <Button
-              type="primary"
-              htmlType="submit"
-              className="menu-search-btn"
-              loading={loading}
-            >
-              Tìm kiếm
-            </Button>
           </div>
         </form>
 

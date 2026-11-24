@@ -59,7 +59,7 @@ export default function CartDrawer() {
     if (order.paymentMethod === 'VIETQR' && order.paymentInfo) {
       setVietQROpen(true)
     } else {
-      navigate('/account/orders')
+      navigate('/oder')
     }
   }
 
@@ -236,7 +236,7 @@ export default function CartDrawer() {
           open={vietQROpen}
           onClose={() => {
             setVietQROpen(false)
-            navigate('/account/orders')
+            navigate('/oder')
           }}
           paymentInfo={createdOrder.paymentInfo || null}
           orderCode={createdOrder.orderCode}

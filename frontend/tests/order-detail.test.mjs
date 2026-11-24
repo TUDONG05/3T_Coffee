@@ -11,9 +11,9 @@ function deferred() {
 }
 
 test('detail links only accept positive safe integer IDs and reject external login redirects', () => {
-  assert.equal(orderDetailId('/account/orders/123'), 123)
-  assert.equal(orderDetailPath(123), '/account/orders/123')
-  for (const path of ['/account/orders/0', '/account/orders/-1', '/account/orders/1.5', '/account/orders/1e3', '/account/orders/9007199254740992', '/account/orders/1/extra', '//evil.test/account/orders/1', 'https://evil.test/account/orders/1']) {
+  assert.equal(orderDetailId('/oder/123'), 123)
+  assert.equal(orderDetailPath(123), '/oder/123')
+  for (const path of ['/oder/0', '/oder/-1', '/oder/1.5', '/oder/1e3', '/oder/9007199254740992', '/oder/1/extra', '//evil.test/oder/1', 'https://evil.test/oder/1']) {
     assert.equal(orderDetailId(path), null)
   }
   for (const id of [0, -1, 1.5, Infinity]) assert.throws(() => orderDetailPath(id))
