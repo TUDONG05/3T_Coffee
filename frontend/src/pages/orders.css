@@ -33,6 +33,12 @@
 .order-product-placeholder { display: grid; place-items: center; background: #faf2ed; color: #8a563d; font-weight: 600; }
 .orders-pagination { display: flex; justify-content: center; margin-top: 24px; }
 .orders-pagination .ant-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.order-history-detail-link { margin-right: auto; align-self: center; font-weight: 600; }
+.order-detail-back { display: inline-block; margin-bottom: 20px; }
+.order-tracking { padding: 24px; margin-bottom: 20px; border: 1px solid #e8e8e8; border-radius: 10px; background: #fff; }
+.order-tracking-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+.order-tracking-heading h2 { font-size: 18px; margin: 0; }
+.order-tracking-cancelled { color: #b3261e; font-weight: 600; }
 @media (max-width: 600px) {
   .orders-heading h1 { font-size: 25px; }
   .orders-filter { width: 100%; min-width: 0; }

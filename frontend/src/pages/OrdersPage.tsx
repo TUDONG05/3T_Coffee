@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Empty, Input, Pagination, Select, Spin } from 'antd'
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
-import { Notice, getError } from '../components/ui'
+import { Notice } from '../components/ui'
 import { Link } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
 import { useOrderHistory } from '../hooks/useOrderHistory'
-import { canPayOrder, ORDER_CREATED_EVENT, ORDER_STATUSES } from '../services/orders'
+import { useOrderActions } from '../hooks/useOrderActions'
+import { ORDER_CREATED_EVENT, ORDER_STATUSES } from '../services/orders'
 import OrderHistoryCard from '../components/orders/OrderHistoryCard'
-import VietQRModal from '../components/VietQRModal'
-import type { Order } from '../types'
+import OrderPaymentModal from '../components/orders/OrderPaymentModal'
 import './orders.css'
 
 export default function OrdersPage() {
-  const { api, session, getGeneration } = useAuth()
+  const { session } = useAuth()
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(10)
   const [status, setStatus] = useState('')
@@ -21,14 +21,7 @@ export default function OrdersPage() {
   const [input, setInput] = useState('')
   const [attempt, setAttempt] = useState(0)
   const { loading, data, error } = useOrderHistory({ page, size: pageSize, status, search }, attempt)
-  const [paymentOrder, setPaymentOrder] = useState<Order | null>(null)
-  const [paymentLoading, setPaymentLoading] = useState<number | null>(null)
-  const [paymentError, setPaymentError] = useState('')
-  const [cancelling, setCancelling] = useState<number | null>(null)
-  const [success, setSuccess] = useState('')
-  const paymentBusy = useRef(false)
-  const active = useRef(true)
-  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
+  const actions = useOrderActions(() => setAttempt(value => value + 1))
   useEffect(() => { if (data && page > 0 && page >= data.totalPages) setPage(Math.max(0, data.totalPages - 1)) }, [data, page])
   useEffect(() => {
     const created = (event: Event) => {
@@ -50,46 +43,6 @@ export default function OrdersPage() {
     setAttempt(value => value + 1)
   }
   function refresh() { setAttempt(value => value + 1) }
-
-  async function openPayment(order: Order) {
-    if (paymentBusy.current) return
-    paymentBusy.current = true
-    setPaymentLoading(order.id)
-    setPaymentError('')
-    const expected = getGeneration()
-    try {
-      const latest = await api.request<Order>(`/orders/${order.id}`)
-      if (!active.current || expected !== getGeneration()) return
-      if (!canPayOrder(latest)) { refresh(); throw new Error('Trạng thái đơn đã thay đổi. Vui lòng kiểm tra lại.') }
-      if (!latest.paymentInfo?.transactionCode || !latest.paymentInfo.vietqrUrl) throw new Error('Chưa tải được thông tin thanh toán. Vui lòng thử lại sau.')
-      setPaymentOrder(latest)
-    } catch (failure) {
-      if (active.current && expected === getGeneration()) setPaymentError(getError(failure))
-    } finally {
-      paymentBusy.current = false
-      if (active.current) setPaymentLoading(null)
-    }
-  }
-
-  async function cancelOrder(order: Order) {
-    if (paymentBusy.current) return
-    paymentBusy.current = true
-    setCancelling(order.id)
-    setPaymentError('')
-    setSuccess('')
-    const expected = getGeneration()
-    try {
-      await api.request<Order>(`/orders/${order.id}/cancel`, { method: 'POST' })
-      if (!active.current || expected !== getGeneration()) return
-      setSuccess(`Đã hủy đơn ${order.orderCode}.`)
-      refresh()
-    } catch (failure) {
-      if (active.current && expected === getGeneration()) { setPaymentError(getError(failure)); refresh() }
-    } finally {
-      paymentBusy.current = false
-      if (active.current) setCancelling(null)
-    }
-  }
 
   const filtered = !!status || !!search
   return <section className="orders-page" aria-labelledby="page-title">
@@ -113,8 +66,8 @@ export default function OrdersPage() {
       <Button type="primary" htmlType="submit" icon={<SearchOutlined/>} loading={loading}>Tìm kiếm</Button>
     </form>
     {error && <Notice>{error} <Button type="link" onClick={refresh}>Thử lại</Button></Notice>}
-    {paymentError && <Notice>{paymentError}</Notice>}
-    {success && <Notice kind="success">{success}</Notice>}
+    {actions.error && <Notice>{actions.error}</Notice>}
+    {actions.success && <Notice kind="success">{actions.success}</Notice>}
     {loading ? (
       <div className="orders-loading" role="status"><Spin/><p>Đang tải lịch sử đơn hàng…</p></div>
     ) : error ? null : !data?.content.length ? (
@@ -130,9 +83,9 @@ export default function OrdersPage() {
       <p className="orders-results-count" aria-live="polite">{data.totalElements} đơn hàng</p>
       <div className="orders-list">
         {data.content.map(order => (
-          <OrderHistoryCard key={order.id} order={order} onPay={openPayment}
-            paymentLoading={paymentLoading === order.id} paymentDisabled={paymentLoading !== null || cancelling !== null}
-            onCancel={cancelOrder} cancelling={cancelling === order.id}/>
+          <OrderHistoryCard key={order.id} order={order} onPay={actions.openPayment}
+            paymentLoading={actions.paymentLoading === order.id} paymentDisabled={actions.disabled}
+            onCancel={actions.cancelOrder} cancelling={actions.cancelling === order.id}/>
         ))}
       </div>
       <nav className="orders-pagination" aria-label="Phân trang lịch sử đơn hàng">
@@ -145,10 +98,6 @@ export default function OrdersPage() {
           }}/>
       </nav>
     </>}
-    {paymentOrder && (
-      <VietQRModal key={paymentOrder.id} open onClose={() => { setPaymentOrder(null); refresh() }}
-        paymentInfo={paymentOrder.paymentInfo || null} orderCode={paymentOrder.orderCode}
-        amount={paymentOrder.totalAmount} onPaymentSuccess={refresh}/>
-    )}
+    <OrderPaymentModal actions={actions}/>
   </section>
 }

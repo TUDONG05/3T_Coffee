@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { CartProvider, useCart } from './context/CartContext'
 import { Icon } from './components/ui'
 import { Link, Redirect, navigate, useRoute } from './components/navigation'
+import { orderDetailId } from './services/orderNavigation'
 import AuthPage from './pages/AuthPage'
 import type { AuthView } from './pages/AuthPage'
 import AccountPage from './pages/AccountPage'
@@ -15,6 +16,7 @@ const AdminProductsPage = lazy(() => import('./pages/AdminProductsPage'))
 const AdminCategoriesPage = lazy(() => import('./pages/AdminCategoriesPage'))
 const AdminOrdersPage = lazy(() => import('./pages/AdminOrdersPage'))
 const OrdersPage = lazy(() => import('./pages/OrdersPage'))
+const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage'))
 const MenuPage = lazy(() => import('./pages/MenuPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
@@ -98,8 +100,8 @@ function AccountLayout({
 
           <Link
             href="/account/orders"
-            className={path === '/account/orders' ? 'active' : ''}
-            aria-current={path === '/account/orders' ? 'page' : undefined}
+            className={path === '/account/orders' || orderDetailId(path) !== null ? 'active' : ''}
+            aria-current={path === '/account/orders' ? 'page' : orderDetailId(path) !== null ? 'location' : undefined}
           >
             <Icon name="cup" />Đơn hàng của tôi<Icon name="chevron" size={15} />
           </Link>
@@ -174,6 +176,7 @@ function AccountLayout({
 function Application() {
   const route = useRoute()
   const path = route.split('?')[0].replace(/\/$/, '') || '/'
+  const detailOrderId = orderDetailId(path)
   const { session, logout, getGeneration } = useAuth()
   const { items, isCartOpen, setIsCartOpen } = useCart()
   const productCount = new Set(items.map(item => item.productId)).size
@@ -206,7 +209,7 @@ function Application() {
       '/admin/categories': 'Quản lý danh mục',
       '/admin/customers': 'Tài khoản khách hàng',
     }
-    document.title = `${(/^\/products\/[1-9]\d*$/.test(path) ? 'Chi tiết sản phẩm' : titles[path]) ?? 'Không tìm thấy trang'} | 3T Coffee`
+    document.title = `${(detailOrderId !== null ? 'Chi tiết đơn hàng' : /^\/products\/[1-9]\d*$/.test(path) ? 'Chi tiết sản phẩm' : titles[path]) ?? 'Không tìm thấy trang'} | 3T Coffee`
     document.getElementById('page-title')?.focus({ preventScroll: true })
   }, [path])
 
@@ -237,6 +240,7 @@ function Application() {
   } else if (
     path === '/account' ||
     path === '/account/orders' ||
+    detailOrderId !== null ||
     path === '/account/password' ||
     path === '/admin/orders' ||
     path === '/admin/customers' ||
@@ -259,6 +263,8 @@ function Application() {
               <Button type="primary" href="/account">Về tài khoản của tôi</Button>
             </div>
           )
+        ) : detailOrderId !== null ? (
+          <OrderDetailPage key={`${session?.user.id}-${getGeneration()}-${detailOrderId}`} orderId={detailOrderId}/>
         ) : path === '/account/orders' ? (
           <OrdersPage key={`${session?.user.id}-${getGeneration()}`} />
         ) : (

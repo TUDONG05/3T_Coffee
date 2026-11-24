@@ -73,8 +73,9 @@ public class OrderController {
     public ResponseEntity<OrderDto> getOrderById(
             @PathVariable Long id,
             @AuthenticationPrincipal AuthUser user,
+            @RequestParam(defaultValue = "true") boolean includePayment,
             @RequestHeader(value = "Authorization", required = false) String bearer) {
-        OrderDto order = orderService.getOrderById(id, user, bearer);
+        OrderDto order = orderService.getOrderById(id, user, bearer, includePayment);
         return ResponseEntity.ok(order);
     }
 

@@ -4,10 +4,13 @@ import type { Order } from '../../types'
 import { canCancelOrder, canPayOrder, formatOrderDate, formatOrderMoney } from '../../services/orders'
 import OrderStatusTag from './OrderStatusTag'
 import OrderProductImage from './OrderProductImage'
+import { Link } from '../navigation'
+import { orderDetailPath } from '../../services/orderNavigation'
 
-export default function OrderHistoryCard({ order, onPay, paymentLoading, paymentDisabled, onCancel, cancelling }: {
+export default function OrderHistoryCard({ order, onPay, paymentLoading, paymentDisabled, onCancel, cancelling, expanded = false }: {
   order: Order, onPay: (order: Order) => void, paymentLoading: boolean, paymentDisabled: boolean,
   onCancel: (order: Order) => Promise<void>, cancelling: boolean,
+  expanded?: boolean,
 }) {
   return <Card className="order-history-card">
     <div className="order-history-card-heading">
@@ -22,7 +25,7 @@ export default function OrderHistoryCard({ order, onPay, paymentLoading, payment
       <p><strong>Địa chỉ:</strong> {order.shippingAddress}</p>
       {order.notes && <p><strong>Ghi chú:</strong> {order.notes}</p>}
     </div>
-    <Collapse ghost size="small" items={[{
+    <Collapse ghost size="small" defaultActiveKey={expanded ? ['items'] : []} items={[{
       key: 'items',
       label: `Các món đã đặt (${order.items.reduce((sum, item) => sum + item.quantity, 0)} món)`,
       children: <>
@@ -36,7 +39,8 @@ export default function OrderHistoryCard({ order, onPay, paymentLoading, payment
         <dl className="order-history-totals"><div><dt>Tiền hàng</dt><dd>{formatOrderMoney(order.subtotal)}</dd></div><div><dt>Phí vận chuyển</dt><dd>{order.shippingFee === 0 ? 'Miễn phí' : formatOrderMoney(order.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatOrderMoney(order.totalAmount)}</dd></div></dl>
       </>,
     }]}/>
-    {(canPayOrder(order) || canCancelOrder(order)) && <div className="order-history-payment">
+    {(!expanded || canPayOrder(order) || canCancelOrder(order)) && <div className="order-history-payment">
+      {!expanded && <Link className="order-history-detail-link" href={orderDetailPath(order.id)}>Xem chi tiết →</Link>}
       {canCancelOrder(order) && <Popconfirm title="Hủy đơn hàng?" description={`Bạn muốn hủy đơn ${order.orderCode}?`}
         okText="Hủy đơn" cancelText="Giữ đơn" okButtonProps={{ danger: true, loading: cancelling }}
         disabled={paymentDisabled} onConfirm={() => onCancel(order)}>

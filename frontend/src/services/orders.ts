@@ -1,4 +1,6 @@
 import type { Order, OrderPage } from '../types'
+import { createResourceLoader } from './resource.ts'
+import type { ResourceState } from './resource.ts'
 
 export const ORDER_STATUSES = [
   { value: 'PENDING', label: 'Chờ xử lý', color: 'gold' },
@@ -17,7 +19,8 @@ export const PAYMENT_STATUSES: Record<string, { label: string, color: string }> 
 }
 
 export interface OrderHistoryQuery { page: number, size?: number, status: string, search: string }
-export interface OrderHistoryState { loading: boolean, data: OrderPage | null, error: string }
+export type OrderHistoryState = ResourceState<OrderPage>
+export type OrderDetailState = ResourceState<Order>
 
 export function orderHistoryPath({ page, size = 10, status, search }: OrderHistoryQuery) {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
@@ -28,20 +31,16 @@ export function orderHistoryPath({ page, size = 10, status, search }: OrderHisto
 
 // Each page/filter/retry supersedes previous reads, including failures that arrive late.
 export function createOrderHistoryLoader(request: (path: string) => Promise<OrderPage>, onChange: (state: OrderHistoryState) => void) {
-  let version = 0
+  const loader = createResourceLoader(request, onChange, 'Không thể tải lịch sử đơn hàng.')
   return {
-    async load(query: OrderHistoryQuery) {
-      const expected = ++version
-      onChange({ loading: true, data: null, error: '' })
-      try {
-        const data = await request(orderHistoryPath(query))
-        if (version === expected) onChange({ loading: false, data, error: '' })
-      } catch (failure) {
-        if (version === expected) onChange({ loading: false, data: null, error: failure instanceof Error ? failure.message : 'Không thể tải lịch sử đơn hàng.' })
-      }
-    },
-    cancel() { version++ },
+    load: (query: OrderHistoryQuery) => loader.load(orderHistoryPath(query)),
+    cancel: loader.cancel,
   }
+}
+
+export function createOrderDetailLoader(request: (path: string) => Promise<Order>, onChange: (state: OrderDetailState) => void) {
+  const loader = createResourceLoader(request, onChange, 'Không thể tải chi tiết đơn hàng.')
+  return { load: (id: number, background = false) => loader.load(`/orders/${id}?includePayment=false`, background), cancel: loader.cancel }
 }
 
 export function canPayOrder(order: Pick<Order, 'paymentMethod' | 'paymentStatus' | 'status'>) {
