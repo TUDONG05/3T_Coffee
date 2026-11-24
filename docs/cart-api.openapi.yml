@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: 3T Coffee persistent cart
+  version: 1.0.0
+  description: |
+    Requires an identity-service signed RSA access token. The verified subject owns
+    the cart; clients cannot supply user IDs or prices. Product snapshots and prices
+    are read from catalog-service. Existing shared browser carts are not imported.
+    Same product and trimmed options merge; maximum 99 units per line and 100 lines.
+    Writes serialize per owner. Shipping is 15000 VND below 200000 VND, otherwise 0.
+servers:
+  - url: http://localhost:8080/api
+security:
+  - bearerAuth: []
+paths:
+  /cart:
+    get:
+      operationId: getCart
+      responses:
+        '200':
+          description: Current catalog prices; deleted products remain unavailable and removable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '401': { description: Missing, invalid or expired token }
+        '503': { description: Catalog unavailable; cart is preserved }
+    delete:
+      operationId: clearCart
+      responses:
+        '204': { description: Removed all lines belonging to the authenticated user }
+        '401': { description: Missing or invalid token }
+  /cart/items:
+    post:
+      operationId: addCartItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, quantity]
+              properties:
+                productId: { type: integer, format: int64, minimum: 1 }
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+                options: { type: string, maxLength: 500, nullable: true }
+            example: { productId: 1, quantity: 2, options: 'Less ice' }
+      responses:
+        '204': { description: Added or merged; re-read cart to refresh prices and quantities }
+        '400': { description: Invalid product ID, quantity or options length }
+        '401': { description: Missing or invalid token }
+        '404': { description: Product missing }
+        '409': { description: Product unavailable or cart limit reached }
+        '503': { description: Catalog unavailable; write rolled back }
+  /cart/items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateCartQuantity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+      responses:
+        '204': { description: Quantity replaced }
+        '400': { description: Invalid quantity }
+        '401': { description: Missing or invalid token }
+        '404': { description: Line missing or belongs to another user }
+        '409': { description: Product no longer available }
+        '503': { description: Catalog unavailable; write rolled back }
+    delete:
+      operationId: removeCartItem
+      responses:
+        '204': { description: Removed the owned line, including unavailable products }
+        '401': { description: Missing or invalid token }
+        '404': { description: Line missing or belongs to another user }
+  /cart/consume:
+    post:
+      operationId: consumeOrderedItems
+      description: |
+        Call after order creation succeeds. Verifies order ownership with order-service,
+        subtracts its quantities by product and options, and stores an order receipt
+        in the same DB transaction. Repeated calls for that order do not subtract again.
+        Unordered lines and remaining quantities are preserved. The frontend retries
+        failed cleanup on reload using a per-user pending order ID in sessionStorage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '204': { description: Applied or already processed }
+        '400': { description: Invalid order ID }
+        '401': { description: Missing or invalid token }
+        '403': { description: Order belongs to a different user }
+        '404': { description: Order missing }
+        '503': { description: Order service unavailable; cleanup can be retried safely }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Cart:
+      type: object
+      required: [items, subtotal, shippingFee, totalAmount, productCount]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, productId, name, price, quantity, options, available]
+            properties:
+              id: { type: integer, format: int64 }
+              productId: { type: integer, format: int64 }
+              name: { type: string }
+              price: { type: integer, format: int64 }
+              quantity: { type: integer, minimum: 1, maximum: 99 }
+              options: { type: string }
+              available: { type: boolean }
+              imageUrl: { type: string, nullable: true }
+              categoryName: { type: string, nullable: true }
+        subtotal: { type: integer, format: int64 }
+        shippingFee: { type: integer, format: int64 }
+        totalAmount: { type: integer, format: int64 }
+        productCount: { type: integer, description: Distinct product IDs, independent of quantities }

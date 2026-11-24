@@ -84,6 +84,9 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
 
   async function fail(response: Response, path: string): Promise<never> {
     const problem = await response.json().catch(() => ({})) as { detail?: string, title?: string, retryAfterSeconds?: number }
+    if (path.startsWith('/cart') && typeof problem.detail === 'string' && response.status !== 401) {
+      throw new ApiError(problem.detail, response.status)
+    }
     if (['Turnstile verification failed', 'Registration verification failed', 'Password reset verification failed'].includes(problem.title ?? '') && typeof problem.detail === 'string') {
       const retry = typeof problem.retryAfterSeconds === 'number' && Number.isFinite(problem.retryAfterSeconds) ? Math.max(0, problem.retryAfterSeconds) : undefined
       throw new ApiError(problem.detail, response.status, retry)

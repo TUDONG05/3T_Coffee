@@ -41,7 +41,7 @@ function PasswordAuthPage({ view }: { view: Exclude<AuthView, 'register'> }) {
     if (!isSession(response)) throw new Error('Không thể đọc thông tin đăng nhập từ máy chủ. Vui lòng thử lại.')
     saveSession(response)
     const next = new URLSearchParams(location.search).get('next')
-    navigate(next && ['/account', '/account/password', '/admin/customers'].includes(next) ? next : '/account', true)
+    navigate(next && (['/cart', '/account', '/account/password', '/admin/customers'].includes(next) || /^\/products\/[1-9]\d*$/.test(next)) ? next : '/account', true)
     return true
   }
 
