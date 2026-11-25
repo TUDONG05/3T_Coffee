@@ -34,6 +34,7 @@
 .knowledge-retrieval-form>label { font-size:13px; color:#475569; }
 .knowledge-retrieval-form>.ant-btn { justify-self:end; }
 .knowledge-results { display:grid; gap:12px; margin-top:20px; }
+.knowledge-chat-answer { padding:16px; border:1px solid #e2e8f0; border-radius:6px; background:#fff8fa; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; margin-bottom:16px; }
 .knowledge-results article { padding:16px; border:1px solid #e2e8f0; border-radius:6px; }
 .knowledge-results article>div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .knowledge-results small { display:block; color:#64748b; margin:6px 0; overflow-wrap:anywhere; }

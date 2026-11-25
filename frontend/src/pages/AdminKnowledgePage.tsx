@@ -5,6 +5,8 @@ import { DeleteOutlined, DownloadOutlined, EyeOutlined, FileTextOutlined, Reload
 import { useAuth } from '../context/AuthContext'
 import { getError } from '../components/ui'
 import { ApiError } from '../services/api'
+import type { ChatReply } from '../services/chatConversation'
+import { formatChatAnswer } from '../services/chatFormatting'
 import { prepareKnowledgeFiles, uploadKnowledgeFiles } from '../services/knowledgeUpload'
 import type { KnowledgeUploadEntry } from '../services/knowledgeUpload'
 import './knowledge.css'
@@ -18,7 +20,7 @@ interface KnowledgeDocument {
 }
 interface DocumentPage { content: KnowledgeDocument[]; totalElements: number; totalPages: number }
 interface KnowledgeConfig { embeddingConfigured: boolean; embeddingModel: string; dimensions: number; vectorStoreConfigured: boolean }
-interface SearchMatch { documentId: number; title: string; filename: string; chunkIndex: number; text: string; score: number }
+
 const statuses: Record<DocumentStatus, { label: string; color: string }> = {
   QUEUED: { label: 'Chờ xử lý', color: 'default' }, PROCESSING: { label: 'Đang lập chỉ mục', color: 'processing' },
   READY: { label: 'Sẵn sàng', color: 'success' }, FAILED: { label: 'Xử lý lỗi', color: 'error' }, DELETING: { label: 'Đang xóa', color: 'warning' },
@@ -56,7 +58,7 @@ export default function AdminKnowledgePage() {
   const [detailError, setDetailError] = useState('')
   const [retrievalOpen, setRetrievalOpen] = useState(false)
   const [question, setQuestion] = useState('')
-  const [matches, setMatches] = useState<SearchMatch[] | null>(null)
+  const [reply, setReply] = useState<ChatReply | null>(null)
   const [retrievalLoading, setRetrievalLoading] = useState(false)
   const [retrievalError, setRetrievalError] = useState('')
   const mounted = useRef(false)
@@ -177,8 +179,8 @@ export default function AdminKnowledgePage() {
   async function retrieve() {
     if (!question.trim() || retrievalLoading) return
     const request = ++searchRequest.current
-    setRetrievalLoading(true); setRetrievalError(''); setMatches(null)
-    try { const result = await api.request<SearchMatch[]>('/knowledge/search', { method: 'POST', body: { query: question.trim() } }); if (mounted.current && request === searchRequest.current) setMatches(result) }
+    setRetrievalLoading(true); setRetrievalError(''); setReply(null)
+    try { const result = await api.request<ChatReply>('/chat/messages', { method: 'POST', body: { message: question.trim(), history: [] } }); if (mounted.current && request === searchRequest.current) setReply(result) }
     catch (failure) { if (mounted.current && request === searchRequest.current) setRetrievalError(getError(failure)) }
     finally { if (mounted.current && request === searchRequest.current) setRetrievalLoading(false) }
   }
@@ -208,7 +210,7 @@ export default function AdminKnowledgePage() {
         <label className="sr-only" htmlFor="knowledge-search">Tìm tài liệu theo tiêu đề hoặc tên tệp</label>
         <Input id="knowledge-search" value={input} onChange={event => setInput(event.target.value)} prefix={<SearchOutlined/>} placeholder="Tìm theo tiêu đề hoặc tên tệp…" allowClear maxLength={200}/>
         <Button icon={<ReloadOutlined/>} onClick={refresh} loading={loading}>Làm mới</Button>
-        <Button onClick={() => setRetrievalOpen(true)}>Thử truy xuất</Button>
+        <Button onClick={() => setRetrievalOpen(true)}>Thử chatbot</Button>
         <Button type="primary" icon={<UploadOutlined/>} onClick={openUpload} disabled={saving || busyId !== null}>Tải tài liệu</Button>
       </div>
       <Table<KnowledgeDocument> className="knowledge-table" tableLayout="fixed" columns={columns} dataSource={data?.content ?? []} rowKey="id" loading={loading} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query ? 'Không tìm thấy tài liệu phù hợp' : 'Chưa có tài liệu tri thức'}/> }} pagination={{ current: page + 1, pageSize, total: data?.totalElements ?? 0, hideOnSinglePage: false, showSizeChanger: true, pageSizeOptions: [10, 20, 50], disabled: loading, onChange: (next, size) => { setPage(size === pageSize ? next - 1 : 0); setPageSize(size) }, showTotal: (total, range) => `Hiển thị ${range[0]}–${range[1]} trên ${total} tài liệu` }}/>
@@ -241,14 +243,23 @@ export default function AdminKnowledgePage() {
         <h2 className="knowledge-subheading">Nội dung đã trích xuất</h2><pre className="knowledge-preview">{detail.textPreview || 'Chưa có nội dung đã trích xuất.'}</pre>
       </>}
     </Modal>
-    <Modal open={retrievalOpen} title="Thử truy xuất tài liệu" width={800} onCancel={() => { searchRequest.current++; setRetrievalOpen(false); setRetrievalLoading(false) }} footer={null}>
+    <Modal open={retrievalOpen} title="Thử chatbot" width={800} onCancel={() => { searchRequest.current++; setRetrievalOpen(false); setRetrievalLoading(false) }} footer={null}>
       <form className="knowledge-retrieval-form" onSubmit={event => { event.preventDefault(); void retrieve() }}>
-        <label htmlFor="knowledge-question">Nhập câu hỏi để kiểm tra những đoạn tri thức liên quan</label>
-        <Input.TextArea id="knowledge-question" value={question} onChange={event => { setQuestion(event.target.value); setMatches(null) }} disabled={retrievalLoading} maxLength={2000} rows={3} placeholder="Ví dụ: Chính sách đổi trả sản phẩm của quán là gì?"/>
-        <Button htmlType="submit" type="primary" loading={retrievalLoading} disabled={!question.trim()}>Thử truy xuất</Button>
+        <label htmlFor="knowledge-question">Nhập câu hỏi để xem câu trả lời của chatbot và các chunk tài liệu được sử dụng</label>
+        <Input.TextArea id="knowledge-question" value={question} onChange={event => { setQuestion(event.target.value); setReply(null) }} disabled={retrievalLoading} maxLength={2000} rows={3} placeholder="Ví dụ: Chính sách đổi trả sản phẩm của quán là gì?"/>
+        <Button htmlType="submit" type="primary" loading={retrievalLoading} disabled={!question.trim()}>Thử chatbot</Button>
       </form>
       {retrievalError && <Alert type="error" showIcon title={retrievalError}/>}
-      {matches && (matches.length ? <div className="knowledge-results" aria-live="polite">{matches.map((match, index) => <article key={`${match.documentId}-${match.chunkIndex}-${index}`}><div><strong>{match.filename}</strong><Tag>{Math.round(match.score * 100)}% tương đồng</Tag></div><small>{match.filename} · Đoạn {match.chunkIndex + 1}</small><p>{match.text}</p></article>)}</div> : <Empty description="Chưa tìm thấy đoạn tri thức phù hợp trong tài liệu sẵn sàng."/>)}
+      {reply && <div aria-live="polite">
+        <h2 className="knowledge-subheading">Câu trả lời chatbot</h2>
+        <div className="knowledge-chat-answer">{formatChatAnswer(reply.answer)}</div>
+        {reply.warnings?.map((warning, index) => <Alert key={index} type="warning" showIcon title={warning}/>)}
+        <h2 className="knowledge-subheading">Chunk tài liệu được sử dụng ({reply.sources.length})</h2>
+        {reply.sources.length ? <div className="knowledge-results">{reply.sources.map((source, index) => <article key={`${source.documentId}-${source.chunkIndex}-${index}`}>
+          <div><strong>{source.filename || source.title}</strong><Tag>Chunk {source.chunkIndex + 1}</Tag></div>
+          <small>Tài liệu #{source.documentId} · Đoạn {source.chunkIndex + 1}</small><p>{source.text}</p>
+        </article>)}</div> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Câu trả lời không sử dụng chunk tài liệu nào."/>}
+      </div>}
     </Modal>
   </section>
 }

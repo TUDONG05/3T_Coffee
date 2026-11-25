@@ -1,0 +1,69 @@
+.coffee-chat { --chat-red:var(--coffee,#c70039); position:fixed; z-index:900; right:24px; bottom:24px; font-family:inherit; }
+.coffee-chat button,.coffee-chat textarea { font:inherit; }
+.coffee-chat button { cursor:pointer; }
+.coffee-chat button:focus-visible,.coffee-chat a:focus-visible,.coffee-chat summary:focus-visible,.coffee-chat-transcript:focus-visible { outline:2px solid #a11035; outline-offset:3px; }
+.coffee-chat-launcher { display:flex; align-items:center; justify-content:center; gap:10px; min-width:56px; height:56px; padding:0 20px; border:0; border-radius:28px; color:#fff; background:var(--chat-red); box-shadow:0 7px 24px #9d123a30; transition:transform .18s ease,box-shadow .18s ease; }
+.coffee-chat-launcher:hover { transform:translateY(-2px); box-shadow:0 10px 28px #9d123a40; }
+.coffee-chat-launcher>.anticon { font-size:25px; }
+.coffee-chat-launcher-label { font-size:14px; font-weight:600; }
+.coffee-chat-launcher.is-open { width:56px; padding:0; margin-left:auto; }
+.coffee-chat-launcher.is-open .coffee-chat-launcher-label { display:none; }
+.coffee-chat-panel { position:absolute; right:0; bottom:72px; display:flex; flex-direction:column; width:400px; height:min(600px,calc(100dvh - 128px)); overflow:hidden; border:1px solid #eadfe2; border-radius:18px; background:#fff; box-shadow:0 18px 60px #27202b29; animation:coffee-chat-reveal .2s ease-out; }
+.coffee-chat-header { flex-shrink:0; display:flex; align-items:center; gap:10px; padding:14px 14px 14px 18px; background:var(--chat-red); color:#fff; }
+.coffee-chat-header>div { flex:1; min-width:0; }
+.coffee-chat-header h2 { color:inherit; font-size:16px; font-weight:700; margin:0; line-height:1.5; }
+.coffee-chat-header p { margin:2px 0 0; font-size:11px; line-height:1.5; color:#ffffffd9; }
+.coffee-chat-brand { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#ffffff1f; font-size:22px; }
+.coffee-chat-icon-button { display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:8px; background:transparent; color:inherit; font-size:17px; }
+.coffee-chat-icon-button:hover { background:#ffffff20; }
+.coffee-chat-transcript { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 18px; background:#fdfbfc; scrollbar-width:thin; }
+.coffee-chat-welcome { padding:10px 2px 14px; }
+.coffee-chat-welcome-mark { display:grid; place-items:center; width:46px; height:46px; border:1px solid #f3d5df; border-radius:14px; background:#fff3f6; color:var(--chat-red); font-size:18px; font-weight:700; }
+.coffee-chat-welcome h3 { margin:16px 0 8px; color:#24202a; font-size:20px; font-weight:650; line-height:1.45; }
+.coffee-chat-welcome>p { margin:0; color:#66616b; font-size:13px; line-height:1.7; }
+.coffee-chat-suggestions { display:grid; gap:8px; margin-top:20px; }
+.coffee-chat-suggestions button { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; padding:11px 12px; border:1px solid #e9e1e4; border-radius:10px; background:#fff; color:#50434a; text-align:left; font-size:12px; line-height:1.5; transition:border-color .15s,background .15s; }
+.coffee-chat-suggestions button:hover { border-color:#dc9caf; background:#fff5f8; }
+.coffee-chat-suggestions button>span { color:var(--chat-red); font-size:17px; }
+.coffee-chat-message { margin-bottom:20px; max-width:100%; }
+.coffee-chat-message-label { display:block; color:#71636b; font-size:11px; margin:0 0 6px 2px; }
+.coffee-chat-message-text { padding:12px 14px; color:#302b32; border:1px solid #ece5e8; border-radius:4px 14px 14px; background:#fff; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.75; }
+.coffee-chat-message-user { margin-left:32px; }
+.coffee-chat-message-user .coffee-chat-message-label { text-align:right; margin-right:2px; }
+.coffee-chat-message-user .coffee-chat-message-text { background:#fff0f4; border-color:#f5dce4; border-radius:14px 4px 14px 14px; color:#70142e; }
+.coffee-chat-product { display:flex; align-items:center; gap:10px; margin-top:8px; padding:10px; border:1px solid #e9e1e4; border-radius:10px; background:#fff; color:#352b30; text-decoration:none; }
+.coffee-chat-product:hover { color:var(--chat-red); border-color:#dca0b0; text-decoration:none; }
+.coffee-chat-product img,.coffee-chat-product-placeholder { flex:0 0 46px; width:46px; height:46px; border-radius:8px; object-fit:cover; }
+.coffee-chat-product-placeholder { display:grid; place-items:center; background:#fff2f5; color:var(--chat-red); font-weight:700; font-size:14px; }
+.coffee-chat-product>span:not(.coffee-chat-product-placeholder) { flex:1; min-width:0; }
+.coffee-chat-product strong { display:block; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.coffee-chat-product small { display:block; color:var(--chat-red); font-weight:600; font-size:12px; margin-top:4px; }
+.coffee-chat-warning { margin:8px 2px 0; color:#8a5b25; font-size:11px; line-height:1.6; }
+.coffee-chat-thinking { display:flex; align-items:center; gap:9px; padding:4px 0 10px; color:#7c6972; font-size:12px; }
+.coffee-chat-thinking>span { display:flex; align-items:center; gap:3px; }
+.coffee-chat-thinking i { width:5px; height:5px; background:#bb6a82; border-radius:50%; animation:coffee-chat-dot 1.2s infinite ease-in-out; }
+.coffee-chat-thinking i:nth-child(2) { animation-delay:.15s; }.coffee-chat-thinking i:nth-child(3) { animation-delay:.3s; }
+.coffee-chat-error { border:1px solid #f3cbd1; background:#fff5f6; border-radius:10px; padding:10px 12px; }
+.coffee-chat-error p { margin:0 0 8px; color:#9a263d; font-size:12px; line-height:1.6; }
+.coffee-chat-error button { padding:5px 0; min-height:32px; border:0; color:#a4153b; background:none; font-weight:600; font-size:12px; }
+.coffee-chat-composer { flex-shrink:0; padding:12px 14px 10px; border-top:1px solid #eee6e9; background:#fff; }
+.coffee-chat-input-row { display:flex; align-items:flex-end; gap:8px; padding:6px 6px 6px 12px; border:1px solid #ded4d9; border-radius:12px; background:#fff; }
+.coffee-chat-input-row:focus-within { border-color:#b74466; box-shadow:0 0 0 2px #c7003910; }
+.coffee-chat-input-row textarea { flex:1; width:100%; min-width:0; max-height:120px; resize:none; padding:5px 0; border:0; outline:0; background:transparent; color:#312830; font-size:13px; line-height:1.6; }
+.coffee-chat-input-row textarea::placeholder { color:#a0959b; }.coffee-chat-input-row textarea:disabled { cursor:wait; }
+.coffee-chat-send { display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px; border:0; border-radius:9px; color:#fff; background:var(--chat-red); font-size:18px; }
+.coffee-chat-send:disabled { background:#f0e6ea; color:#ad929e; cursor:default; }
+.coffee-chat-composer-help { display:flex; justify-content:space-between; gap:6px; padding:7px 2px 0; color:#71636b; font-size:10px; line-height:1.4; }
+@keyframes coffee-chat-reveal { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+@keyframes coffee-chat-dot { 0%,60%,100% { opacity:.4; } 30% { opacity:1; } }
+@media (max-width:600px) {
+  .coffee-chat { right:16px; bottom:max(16px,env(safe-area-inset-bottom)); }
+  .coffee-chat-launcher { width:56px; padding:0; }.coffee-chat-launcher-label { display:none; }
+  .coffee-chat-panel { position:fixed; left:12px; right:12px; bottom:calc(84px + env(safe-area-inset-bottom)); width:auto; height:min(600px,calc(100dvh - 108px - env(safe-area-inset-bottom))); border-radius:16px; }
+  .coffee-chat-header { padding:10px 8px 10px 14px; gap:8px; }.coffee-chat-icon-button { width:44px; height:44px; }
+  .coffee-chat-transcript { padding:16px 14px; }.coffee-chat-message-text { font-size:14px; }
+  .coffee-chat-input-row textarea { font-size:16px; }.coffee-chat-send { flex-basis:44px; width:44px; height:44px; }
+  .coffee-chat-composer-help>span:first-child { display:none; }.coffee-chat-composer-help { justify-content:flex-end; }
+  .coffee-chat-error button { min-height:44px; display:flex; align-items:center; }
+}
+@media (prefers-reduced-motion:reduce) { .coffee-chat-panel,.coffee-chat-thinking i { animation:none; }.coffee-chat-launcher,.coffee-chat-suggestions button { transition:none; } }

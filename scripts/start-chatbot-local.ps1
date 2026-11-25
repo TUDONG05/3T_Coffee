@@ -5,7 +5,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 if (-not [IO.Path]::IsPathRooted($ConfigFile)) { $ConfigFile = Join-Path $projectRoot $ConfigFile }
 if (-not (Test-Path -LiteralPath $ConfigFile)) { throw 'Missing .env.chatbot.local. See docs/rag-knowledge.md.' }
 $allowedKeys = @('DB_URL','DB_USERNAME','DB_PASSWORD','SERVER_PORT','IDENTITY_SERVICE_URL',
-    'GEMINI_API_KEY','GEMINI_EMBEDDING_MODEL','GEMINI_EMBEDDING_DIMENSIONS','GEMINI_API_BASE_URL',
+    'GEMINI_API_KEY','GEMINI_CHAT_MODEL','GEMINI_EMBEDDING_MODEL','GEMINI_EMBEDDING_DIMENSIONS','GEMINI_API_BASE_URL',
     'QDRANT_URL','QDRANT_COLLECTION','QDRANT_API_KEY','KNOWLEDGE_WORKER_ENABLED')
 $previous = @{}
 try {
