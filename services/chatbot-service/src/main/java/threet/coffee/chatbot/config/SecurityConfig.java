@@ -12,6 +12,7 @@ public class SecurityConfig {
   return http.csrf(AbstractHttpConfigurer::disable)
    .sessionManagement(sm->sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
    .authorizeHttpRequests(auth->auth.requestMatchers(HttpMethod.GET,"/actuator/health","/actuator/health/**").permitAll()
+    .requestMatchers(HttpMethod.POST,"/api/chat/messages").permitAll()
     .requestMatchers("/api/knowledge/**").hasRole("ADMIN").anyRequest().denyAll())
    .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.setStatus(req.getRequestURI().startsWith("/api/knowledge/")?401:403))
     .accessDeniedHandler((req,res,ex)->res.setStatus(403)))

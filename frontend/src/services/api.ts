@@ -87,7 +87,7 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
         method: options.method ?? 'GET', headers,
         credentials: 'same-origin',
         body: multipart ? options.body as FormData : options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: AbortSignal.timeout(path.startsWith('/knowledge/') ? 120000 : 15000),
+        signal: AbortSignal.timeout(path === '/chat/messages' ? 150000 : path.startsWith('/knowledge/') ? 120000 : 15000),
       })
     } catch {
       throw new ApiError('Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0)
@@ -96,6 +96,10 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
 
   async function fail(response: Response, path: string): Promise<never> {
     const problem = await response.json().catch(() => ({})) as { detail?: string, title?: string, retryAfterSeconds?: number }
+    if (path === '/chat/messages' && typeof problem.detail === 'string') {
+      const retryHeader = Number(response.headers.get('Retry-After'))
+      throw new ApiError(problem.detail, response.status, Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined)
+    }
     if (path.startsWith('/knowledge/') && response.status !== 401 && response.status !== 403 && typeof problem.detail === 'string') {
       throw new ApiError(problem.detail, response.status)
     }

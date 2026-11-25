@@ -220,10 +220,11 @@ services:
       CATALOG_SERVICE_URL: http://catalog-service:8082
       QDRANT_URL: http://qdrant:6333
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-coffee_knowledge}
+      CHAT_TRUSTED_PROXY_HOST: api-gateway
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       IDENTITY_SERVICE_URL: http://identity-service:8081
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
       GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
       GEMINI_EMBEDDING_DIMENSIONS: ${GEMINI_EMBEDDING_DIMENSIONS:-768}
     depends_on:

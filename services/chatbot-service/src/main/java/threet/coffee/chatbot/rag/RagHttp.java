@@ -13,16 +13,16 @@ import java.util.concurrent.*;
 import java.util.concurrent.Flow;
 
 /** Provider errors deliberately exclude response bodies and request URLs containing secrets. */
-final class RagHttp {
+public final class RagHttp {
     private static final int RESPONSE_LIMIT = 4 * 1024 * 1024;
     static final ObjectMapper JSON = new ObjectMapper();
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     private final Duration timeout;
-    RagHttp() { this(Duration.ofSeconds(45)); }
-    RagHttp(Duration timeout) { this.timeout = timeout; }
-    record Result(int status, JsonNode body) {}
+    public RagHttp() { this(Duration.ofSeconds(45)); }
+    public RagHttp(Duration timeout) { this.timeout = timeout; }
+    public record Result(int status, JsonNode body) {}
 
-    Result call(String provider, String method, String url, Map<String,String> headers, Object payload) {
+    public Result call(String provider, String method, String url, Map<String,String> headers, Object payload) {
         try {
             var builder = HttpRequest.newBuilder(URI.create(url)).timeout(timeout)
                     .header("Accept", "application/json");
@@ -66,7 +66,7 @@ final class RagHttp {
         @Override public void onComplete() { result.complete(bytes.toByteArray()); }
     }
 
-    static String base(String value) {
+    public static String base(String value) {
         if (value == null || value.isBlank()) return "";
         URI uri = URI.create(value.trim());
         if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null

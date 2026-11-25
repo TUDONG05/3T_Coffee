@@ -9,6 +9,12 @@ export default defineConfig(({ mode }) => {
     server: {
       headers: { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' },
       proxy: {
+        '/api/chat': {
+          target: 'http://localhost:8086',
+          changeOrigin: true,
+          proxyTimeout: 150000,
+          timeout: 150000,
+        },
         '/api/knowledge': {
           target: 'http://localhost:8086',
           changeOrigin: true,

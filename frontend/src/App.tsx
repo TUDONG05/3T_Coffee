@@ -10,6 +10,7 @@ import { orderDetailId } from './services/orderNavigation'
 import AuthPage from './pages/AuthPage'
 import type { AuthView } from './pages/AuthPage'
 import AccountPage from './pages/AccountPage'
+import ChatWidget from './components/ChatWidget'
 
 const CustomersPage = lazy(() => import('./pages/CustomersPage'))
 const AdminProductsPage = lazy(() => import('./pages/AdminProductsPage'))
@@ -346,6 +347,7 @@ function Application() {
       <footer className="site-footer">
         <span>© {new Date().getFullYear()} 3T Coffee</span>
       </footer>
+      {path !== '/admin' && !path.startsWith('/admin/') && <ChatWidget key={`${session?.user.id ?? 'guest'}-${getGeneration()}`} />}
     </div>
   )
 }
