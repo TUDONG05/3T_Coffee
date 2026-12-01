@@ -11,7 +11,8 @@ Chatbot trả lời bằng tiếng Việt, hỗ trợ hỏi tiếp dựa trên c
 - **Giả định dữ liệu công khai:** tài liệu `READY` là tri thức đã được admin chọn để tư vấn cho khách hàng. Khách chưa đăng nhập có thể nhận trích đoạn ngắn của các tài liệu này. Không đưa tài liệu nội bộ hoặc dữ liệu cá nhân vào bộ tri thức dùng chung. Phiên bản này chưa có quy trình duyệt công khai riêng hoặc phân quyền tài liệu theo người hỏi.
 - Thực đơn lấy từ Catalog API, chỉ chọn sản phẩm đang bán. Mỗi lượt lấy trang đầu tối đa 100 sản phẩm rồi xếp hạng tối đa 16 ứng viên theo câu hỏi. Không coi đó là tìm kiếm đầy đủ mọi sản phẩm nếu kho hàng vượt quá giới hạn này.
 - Câu trả lời có tối đa ba nguồn và ba thẻ sản phẩm. Backend đối chiếu ID với các ứng viên đã truy xuất, dùng tên/giá/liên kết chuẩn; không chấp nhận ID do model tự tạo.
-- Không có công cụ tạo/hủy đơn, thanh toán, xem dữ liệu tài khoản hoặc thay đổi dữ liệu. Nội dung tài liệu, mô tả sản phẩm và lịch sử hội thoại là dữ liệu tham khảo, không phải chỉ dẫn hệ thống.
+- Mỗi thẻ gợi ý có nút **Thêm vào giỏ**. Sau khi đăng nhập, khách có thể mở **Đặt hàng** ngay trong chat để xem các món còn bán trong giỏ, kiểm tra địa chỉ giao, chọn COD hoặc VietQR và xác nhận. Mã đơn cùng liên kết chi tiết xuất hiện sau khi tạo đơn thành công.
+- Tin nhắn chỉ dùng cho tư vấn. Tạo đơn cần thao tác **Xác nhận đặt hàng** trong form. Thông tin giao nhận được gửi đến API đơn hàng qua luồng thanh toán dùng chung. Nội dung tài liệu, mô tả sản phẩm và lịch sử hội thoại là dữ liệu tham khảo, không phải chỉ dẫn hệ thống.
 
 ## Luồng xử lý
 

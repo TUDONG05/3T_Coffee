@@ -16,28 +16,42 @@
 .coffee-chat-brand { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#ffffff1f; font-size:22px; }
 .coffee-chat-icon-button { display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:8px; background:transparent; color:inherit; font-size:17px; }
 .coffee-chat-icon-button:hover { background:#ffffff20; }
-.coffee-chat-transcript { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 18px; background:#fdfbfc; scrollbar-width:thin; }
-.coffee-chat-welcome { padding:10px 2px 14px; }
-.coffee-chat-welcome-mark { display:grid; place-items:center; width:46px; height:46px; border:1px solid #f3d5df; border-radius:14px; background:#fff3f6; color:var(--chat-red); font-size:18px; font-weight:700; }
-.coffee-chat-welcome h3 { margin:16px 0 8px; color:#24202a; font-size:20px; font-weight:650; line-height:1.45; }
-.coffee-chat-welcome>p { margin:0; color:#66616b; font-size:13px; line-height:1.7; }
-.coffee-chat-suggestions { display:grid; gap:8px; margin-top:20px; }
-.coffee-chat-suggestions button { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; padding:11px 12px; border:1px solid #e9e1e4; border-radius:10px; background:#fff; color:#50434a; text-align:left; font-size:12px; line-height:1.5; transition:border-color .15s,background .15s; }
+.coffee-chat-transcript { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 18px; background:#f6f2ee; scrollbar-width:thin; }
+.coffee-chat-greeting { display:flex; align-items:flex-start; gap:8px; margin:0 0 16px; }
+.coffee-chat-avatar { flex:none; width:24px; height:24px; padding:2px; border-radius:50%; background:#fff; object-fit:contain; }
+.coffee-chat-greeting p { min-width:0; margin:0; padding:9px 10px; border:1px solid #e6d6c8; border-radius:5px 12px 12px; background:#fffaf6; color:#352a21; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+.coffee-chat-suggestions { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px 32px; }
+.coffee-chat-suggestions button { display:inline-flex; align-items:center; gap:5px; max-width:100%; min-height:30px; padding:4px 9px; border:1px solid #e9e1e4; border-radius:999px; background:#fff; color:#50434a; text-align:left; font-size:11px; line-height:1.4; transition:border-color .15s,background .15s; }
 .coffee-chat-suggestions button:hover { border-color:#dc9caf; background:#fff5f8; }
-.coffee-chat-suggestions button>span { color:var(--chat-red); font-size:17px; }
+.coffee-chat-suggestions button>span { flex:none; color:var(--chat-red); font-size:13px; }
 .coffee-chat-message { margin-bottom:20px; max-width:100%; }
+.coffee-chat-message-assistant { position:relative; padding-left:32px; }
+.coffee-chat-message-assistant>.coffee-chat-avatar { position:absolute; top:0; left:0; }
 .coffee-chat-message-label { display:block; color:#71636b; font-size:11px; margin:0 0 6px 2px; }
 .coffee-chat-message-text { padding:12px 14px; color:#302b32; border:1px solid #ece5e8; border-radius:4px 14px 14px; background:#fff; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.75; }
 .coffee-chat-message-user { margin-left:32px; }
 .coffee-chat-message-user .coffee-chat-message-label { text-align:right; margin-right:2px; }
 .coffee-chat-message-user .coffee-chat-message-text { background:#fff0f4; border-color:#f5dce4; border-radius:14px 4px 14px 14px; color:#70142e; }
-.coffee-chat-product { display:flex; align-items:center; gap:10px; margin-top:8px; padding:10px; border:1px solid #e9e1e4; border-radius:10px; background:#fff; color:#352b30; text-decoration:none; }
-.coffee-chat-product:hover { color:var(--chat-red); border-color:#dca0b0; text-decoration:none; }
+.coffee-chat-product { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; padding:10px; border:1px solid #e9e1e4; border-radius:10px; background:#fff; }
+.coffee-chat-product-link { display:flex; align-items:center; flex:1 1 140px; min-width:0; gap:10px; color:#352b30; text-decoration:none; }
+.coffee-chat-product-link:hover { color:var(--chat-red); text-decoration:none; }
 .coffee-chat-product img,.coffee-chat-product-placeholder { flex:0 0 46px; width:46px; height:46px; border-radius:8px; object-fit:cover; }
 .coffee-chat-product-placeholder { display:grid; place-items:center; background:#fff2f5; color:var(--chat-red); font-weight:700; font-size:14px; }
-.coffee-chat-product>span:not(.coffee-chat-product-placeholder) { flex:1; min-width:0; }
+.coffee-chat-product-link>span:not(.coffee-chat-product-placeholder) { flex:1; min-width:0; }
 .coffee-chat-product strong { display:block; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .coffee-chat-product small { display:block; color:var(--chat-red); font-weight:600; font-size:12px; margin-top:4px; }
+.coffee-chat button.coffee-chat-add,.coffee-chat-cart button { min-height:44px; padding:6px 10px; border:1px solid #ead2da; border-radius:8px; background:#fff; color:#9b1539; font-size:12px; font-weight:600; }
+.coffee-chat button.coffee-chat-add:hover:not(:disabled),.coffee-chat-order button:hover { background:#fff0f4; }
+.coffee-chat button.coffee-chat-add:disabled,.coffee-chat-cart button:disabled,.coffee-chat-launcher:disabled { opacity:.55; cursor:default; }
+.coffee-chat-cart { flex-shrink:0; padding:8px 14px; border-top:1px solid #eee6e9; background:#fff; color:#352b30; font-size:12px; }
+.coffee-chat-cart p { margin:0 0 6px; overflow-wrap:anywhere; }
+.coffee-chat-cart-error { color:#9a263d; }
+.coffee-chat-cart-actions,.coffee-chat-order { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; }
+.coffee-chat-order { margin-bottom:4px; }
+.coffee-chat-cart a { display:inline-flex; align-items:center; min-height:44px; gap:6px; color:#9b1539; font-weight:600; }
+.coffee-chat-cart-actions button { background:var(--chat-red); border-color:var(--chat-red); color:#fff; }
+.coffee-chat-checkout { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px 14px; }
+.coffee-chat-checkout h3 { margin:0 0 14px; font-size:16px; }
 .coffee-chat-warning { margin:8px 2px 0; color:#8a5b25; font-size:11px; line-height:1.6; }
 .coffee-chat-thinking { display:flex; align-items:center; gap:9px; padding:4px 0 10px; color:#7c6972; font-size:12px; }
 .coffee-chat-thinking>span { display:flex; align-items:center; gap:3px; }

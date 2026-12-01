@@ -12,7 +12,7 @@ interface CartContextType {
   pending: boolean
   error: string
   refreshCart: () => Promise<CartItem[]>
-  addToCart: (product: Product, quantity?: number, options?: string) => Promise<boolean>
+  addToCart: (product: Pick<Product, 'id'>, quantity?: number, options?: string) => Promise<boolean>
   removeFromCart: (productId: number, options?: string) => Promise<boolean>
   updateQuantity: (productId: number, quantity: number, options?: string) => Promise<boolean>
   clearCart: () => Promise<boolean>
@@ -107,7 +107,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!item?.id) throw new Error('Giỏ hàng đã thay đổi. Vui lòng tải lại.')
     return item
   }
-  const addToCart = (product: Product, quantity = 1, options = '') => mutate(() => api.request('/cart/items', {
+  const addToCart: CartContextType['addToCart'] = (product, quantity = 1, options = '') => mutate(() => api.request('/cart/items', {
     method: 'POST', body: { productId: product.id, quantity, options: options.trim() },
   }))
   const removeFromCart = (productId: number, options = '') => mutate(() => api.request(`/cart/items/${find(productId, options).id}`, { method: 'DELETE' }))
