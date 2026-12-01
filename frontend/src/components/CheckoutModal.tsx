@@ -34,6 +34,7 @@ export interface CheckoutModalProps {
   onClose: () => void
   items: CartItem[]
   onOrderSuccess: (order: Order) => void
+  inline?: boolean
 }
 
 export default function CheckoutModal({
@@ -41,8 +42,9 @@ export default function CheckoutModal({
   onClose,
   items,
   onOrderSuccess,
+  inline = false,
 }: CheckoutModalProps) {
-  const { session, api } = useAuth()
+  const { session, api, getGeneration } = useAuth()
   const { consumeOrder, refreshCart } = useCart()
   const [form] = Form.useForm()
   const [submitting, setSubmitting] = useState(false)
@@ -82,6 +84,7 @@ export default function CheckoutModal({
       setError('Giỏ hàng đang trống.')
       return
     }
+    const generation = getGeneration()
 
     submittingRef.current = true
     setSubmitting(true)
@@ -114,6 +117,7 @@ export default function CheckoutModal({
       }
 
       submission = await prepareCheckoutSubmission(session.user.id, orderPayload)
+      if (getGeneration() !== generation) throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng kiểm tra lại giỏ hàng.')
       const order = await api.request<Order>('/orders', {
         method: 'POST',
         body: orderPayload,
@@ -136,24 +140,8 @@ export default function CheckoutModal({
     }
   }
 
-  return (
-    <Modal
-      open={open}
-      onCancel={() => { if (!submittingRef.current) onClose() }}
-      closable={!submitting}
-      keyboard={!submitting}
-      mask={{ closable: !submitting }}
-      footer={null}
-      width={680}
-      centered
-      destroyOnHidden
-      title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, color: '#b3261e' }}>
-          <ShoppingOutlined />
-          <span>Xác nhận thông tin đặt hàng</span>
-        </div>
-      }
-    >
+  const content = (
+    <>
       {error && (
         <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
       )}
@@ -297,8 +285,8 @@ export default function CheckoutModal({
           </Radio.Group>
         </Form.Item>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 20 }}>
-          <Button onClick={onClose} disabled={submitting}>Hủy bỏ</Button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 12, marginTop: 20 }}>
+          <Button onClick={onClose} disabled={submitting}>{inline ? 'Quay lại chat' : 'Hủy bỏ'}</Button>
           <Button
             type="primary"
             htmlType="submit"
@@ -309,6 +297,30 @@ export default function CheckoutModal({
           </Button>
         </div>
       </Form>
+    </>
+  )
+
+  if (inline) return open ? content : null
+
+  return (
+    <Modal
+      open={open}
+      onCancel={() => { if (!submittingRef.current) onClose() }}
+      closable={!submitting}
+      keyboard={!submitting}
+      mask={{ closable: !submitting }}
+      footer={null}
+      width={680}
+      centered
+      destroyOnHidden
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, color: '#b3261e' }}>
+          <ShoppingOutlined />
+          <span>Xác nhận thông tin đặt hàng</span>
+        </div>
+      }
+    >
+      {content}
     </Modal>
   )
 }
