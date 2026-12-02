@@ -39,6 +39,10 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:8082',
           changeOrigin: true,
         },
+        '/api/cart': {
+          target: 'http://localhost:8083',
+          changeOrigin: true,
+        },
         '/api/orders': {
           target: 'http://localhost:8084',
           changeOrigin: true,

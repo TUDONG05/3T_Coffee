@@ -108,26 +108,34 @@ cd '$projectRoot'
     Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $encoded
 }
 
-Write-Host "[1/5] Starting Identity Service (port 8081)..." -ForegroundColor Green
+Write-Host "[1/6] Starting Identity Service (port 8081)..." -ForegroundColor Green
 Start-ServiceWindow "3T Coffee - Identity Service (8081)" "identity-service" "8081" "3t_coffee"
 
-Write-Host "[2/5] Starting Catalog Service (port 8082)..." -ForegroundColor Green
+Write-Host "[2/6] Starting Catalog Service (port 8082)..." -ForegroundColor Green
 Start-ServiceWindow "3T Coffee - Catalog Service (8082)" "catalog-service" "8082" "coffee_catalog"
 
-Write-Host "[3/5] Starting Order Service (port 8084)..." -ForegroundColor Green
+Write-Host "[3/6] Starting Cart Service (port 8083)..." -ForegroundColor Green
+Start-ServiceWindow "3T Coffee - Cart Service (8083)" "cart-service" "8083" "coffee_cart" @{
+    "IDENTITY_SERVICE_URL" = "http://localhost:8081"
+    "CATALOG_SERVICE_URL" = "http://localhost:8082"
+    "ORDER_SERVICE_URL" = "http://localhost:8084"
+}
+
+Write-Host "[4/6] Starting Order Service (port 8084)..." -ForegroundColor Green
 Start-ServiceWindow "3T Coffee - Order Service (8084)" "order-service" "8084" "coffee_order" @{
     "CATALOG_SERVICE_URL" = "http://localhost:8082"
+    "CART_SERVICE_URL" = "http://localhost:8083"
     "PAYMENT_SERVICE_URL" = "http://localhost:8085"
     "IDENTITY_SERVICE_URL" = "http://localhost:8081"
 }
 
-Write-Host "[4/5] Starting Payment Service (port 8085)..." -ForegroundColor Green
+Write-Host "[5/6] Starting Payment Service (port 8085)..." -ForegroundColor Green
 Start-ServiceWindow "3T Coffee - Payment Service (8085)" "payment-service" "8085" "coffee_payment" @{
     "ORDER_SERVICE_URL" = "http://localhost:8084"
     "IDENTITY_SERVICE_URL" = "http://localhost:8081"
 }
 
-Write-Host "[5/5] Starting Frontend (port 5173)..." -ForegroundColor Green
+Write-Host "[6/6] Starting Frontend (port 5173)..." -ForegroundColor Green
 $feScript = @"
 `$host.UI.RawUI.WindowTitle = '3T Coffee - Frontend (5173)'
 cd '$projectRoot\frontend'
