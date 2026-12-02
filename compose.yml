@@ -162,6 +162,7 @@ services:
       CART_SERVICE_URL: http://cart-service:8083
       IDENTITY_SERVICE_URL: http://identity-service:8081
       PAYMENT_SERVICE_URL: http://payment-service:8085
+      INTERNAL_WEBHOOK_SECRET: ${INTERNAL_WEBHOOK_SECRET:?Set INTERNAL_WEBHOOK_SECRET in .env}
     depends_on:
       order-db:
         condition: service_healthy
@@ -189,7 +190,16 @@ services:
       DB_URL: jdbc:mysql://payment-db:3306/coffee_payment?connectionTimeZone=UTC
       DB_USERNAME: payment_app
       DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
       ORDER_SERVICE_URL: http://order-service:8084
+      INTERNAL_WEBHOOK_SECRET: ${INTERNAL_WEBHOOK_SECRET:?Set INTERNAL_WEBHOOK_SECRET in .env}
+      PAYOS_BASE_URL: ${PAYOS_BASE_URL:-https://api-merchant.payos.vn}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-http://localhost/oder}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-http://localhost/oder}
+      PAYOS_EXPIRE_MINUTES: ${PAYOS_EXPIRE_MINUTES:-15}
     depends_on:
       payment-db:
         condition: service_healthy
