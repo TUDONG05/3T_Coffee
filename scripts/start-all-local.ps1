@@ -1,19 +1,98 @@
 # 3T Coffee - Microservices Local Startup Script
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+$envFile = Join-Path $projectRoot ".env"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "      3T COFFEE - MICROSERVICES LOCAL LAUNCHER           " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-$dbPassword = if ($env:DB_PASSWORD) { $env:DB_PASSWORD } else { "12345678" }
+function Read-DotEnv($path) {
+    $map = @{}
+    if (-not (Test-Path $path)) { return $map }
+    foreach ($rawLine in Get-Content -Path $path -Encoding UTF8) {
+        $line = $rawLine.Trim()
+        if (-not $line -or $line.StartsWith('#')) { continue }
+        $idx = $line.IndexOf('=')
+        if ($idx -lt 1) { continue }
+        $key = $line.Substring(0, $idx).Trim()
+        $val = $line.Substring($idx + 1).Trim()
+        if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
+            if ($val.Length -ge 2) { $val = $val.Substring(1, $val.Length - 2) }
+        }
+        $map[$key] = $val
+    }
+    return $map
+}
+
+function New-RandomSecret {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rng.GetBytes($bytes)
+    } finally {
+        if ($rng -is [IDisposable]) { $rng.Dispose() }
+    }
+    return (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+
+$dotEnv = Read-DotEnv $envFile
+
+# Ensure a shared local INTERNAL_WEBHOOK_SECRET exists inside .env (never passed via CLI args).
+if ([string]::IsNullOrWhiteSpace($dotEnv['INTERNAL_WEBHOOK_SECRET']) -or
+    $dotEnv['INTERNAL_WEBHOOK_SECRET'] -eq 'local-internal-secret-replace-me') {
+    $generatedSecret = if (-not [string]::IsNullOrWhiteSpace($env:INTERNAL_WEBHOOK_SECRET)) {
+        $env:INTERNAL_WEBHOOK_SECRET
+    } else {
+        New-RandomSecret
+    }
+    if (Test-Path $envFile) {
+        $content = Get-Content -Path $envFile -Raw -Encoding UTF8
+        if ($content -match '(?m)^INTERNAL_WEBHOOK_SECRET=.*$') {
+            $content = [regex]::Replace($content, '(?m)^INTERNAL_WEBHOOK_SECRET=.*$', "INTERNAL_WEBHOOK_SECRET=$generatedSecret")
+            Set-Content -Path $envFile -Value $content -NoNewline -Encoding UTF8
+        } else {
+            $prefix = if ($content.Length -gt 0 -and -not $content.EndsWith("`n")) { "`r`n" } else { "" }
+            Add-Content -Path $envFile -Value "${prefix}INTERNAL_WEBHOOK_SECRET=$generatedSecret" -Encoding UTF8
+        }
+    } else {
+        Set-Content -Path $envFile -Value "INTERNAL_WEBHOOK_SECRET=$generatedSecret" -Encoding UTF8
+    }
+    $dotEnv['INTERNAL_WEBHOOK_SECRET'] = $generatedSecret
+    Write-Host "[INFO] Auto-generated local INTERNAL_WEBHOOK_SECRET in .env" -ForegroundColor Yellow
+}
+
+if ([string]::IsNullOrWhiteSpace($dotEnv['PAYOS_CLIENT_ID']) -or
+    [string]::IsNullOrWhiteSpace($dotEnv['PAYOS_API_KEY']) -or
+    [string]::IsNullOrWhiteSpace($dotEnv['PAYOS_CHECKSUM_KEY'])) {
+    Write-Host "[WARN] PAYOS_CLIENT_ID / PAYOS_API_KEY / PAYOS_CHECKSUM_KEY chua duoc dien trong .env." -ForegroundColor Yellow
+    Write-Host "       Thanh toan VietQR that se tra loi cau hinh cho den khi ban dien du 3 key tu my.payos.vn." -ForegroundColor Yellow
+}
 
 function Start-ServiceWindow($title, $serviceDir, $port, $dbName, $extraEnv = @{}) {
+    # Child processes load .env directly from disk so secrets never appear on process command lines.
     $script = @"
 `$host.UI.RawUI.WindowTitle = '$title'
+`$envPath = '$envFile'
+if (Test-Path `$envPath) {
+    foreach (`$rawLine in Get-Content -Path `$envPath -Encoding UTF8) {
+        `$line = `$rawLine.Trim()
+        if (-not `$line -or `$line.StartsWith('#')) { continue }
+        `$idx = `$line.IndexOf('=')
+        if (`$idx -lt 1) { continue }
+        `$k = `$line.Substring(0, `$idx).Trim()
+        `$v = `$line.Substring(`$idx + 1).Trim()
+        if ((`$v.StartsWith('"') -and `$v.EndsWith('"')) -or (`$v.StartsWith("'") -and `$v.EndsWith("'"))) {
+            if (`$v.Length -ge 2) { `$v = `$v.Substring(1, `$v.Length - 2) }
+        }
+        if (-not [string]::IsNullOrEmpty(`$k) -and [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable(`$k))) {
+            [Environment]::SetEnvironmentVariable(`$k, `$v, 'Process')
+        }
+    }
+}
+if ([string]::IsNullOrWhiteSpace(`$env:DB_PASSWORD)) { `$env:DB_PASSWORD = '12345678' }
 `$env:DB_URL = 'jdbc:mysql://localhost:3306/$dbName?connectionTimeZone=UTC'
 `$env:DB_USERNAME = 'root'
-`$env:DB_PASSWORD = '$dbPassword'
 `$env:SERVER_PORT = '$port'
 "@
     foreach ($key in $extraEnv.Keys) {
@@ -59,3 +138,7 @@ Write-Host "`nAll services have been launched in separate windows!" -ForegroundC
 Write-Host "Open your browser at: http://localhost:5173" -ForegroundColor Cyan
 Write-Host "Admin Login: admin@3tcoffee.vn / Admin12345" -ForegroundColor White
 Write-Host "Customer Login: khachhang@gmail.com / Admin12345" -ForegroundColor White
+Write-Host "`n--- REAL VIETQR (payOS) WEBHOOK TUNNEL ---" -ForegroundColor Cyan
+Write-Host "1. Chay tunnel:  cloudflared tunnel --url http://localhost:8085" -ForegroundColor White
+Write-Host "2. Copy URL https://*.trycloudflare.com va dan webhook vao my.payos.vn:" -ForegroundColor White
+Write-Host "   https://<tunnel-domain>/api/payments/payos/webhook" -ForegroundColor Green
