@@ -38,26 +38,51 @@ function LandingPage({ dialogOpen = false }: { dialogOpen?: boolean }) {
   return (
     <main id="main-content" className="landing-page">
       <section className="landing-hero" aria-labelledby={dialogOpen ? 'home-title' : 'page-title'}>
-        <p className="hero-brand">3T Coffee</p>
-        <h1 id={dialogOpen ? 'home-title' : 'page-title'} tabIndex={-1}>
-          Một tách cà phê.<br />Một khoảng bình yên.
-        </h1>
-        <p className="hero-description">Chào bạn đến với 3T Coffee.</p>
-        <Link className="hero-cta" href="/menu">Khám phá thực đơn</Link>
+        <div className="hero-copy">
+          <p className="hero-brand">3T Coffee · Rang xay mỗi ngày</p>
+          <h1 id={dialogOpen ? 'home-title' : 'page-title'} tabIndex={-1}>
+            Một tách cà phê.<br />Một khoảng bình yên.
+          </h1>
+          <p className="hero-description">
+            Từ phin truyền thống đậm vị đến espresso thanh tao, pha mới theo từng đơn và thanh toán VietQR tức thì.
+          </p>
+          <div className="hero-actions">
+            <Link className="hero-cta" href="/menu">Khám phá thực đơn</Link>
+          </div>
+        </div>
+        <figure className="hero-visual">
+          <img
+            src="/images/hero-coffee.jpg"
+            alt="Ly espresso nóng và cà phê sữa đá 3T Coffee trên khay đá travertine"
+            width={1200}
+            height={900}
+          />
+        </figure>
       </section>
       <section id="coffee-menu" className="coffee-intro" aria-labelledby="menu-title">
-        <div>
-          <h2 id="menu-title">Cà phê cho mỗi ngày</h2>
-          <p>Từ vị cà phê đậm đà đến một ly sữa dịu nhẹ, luôn có một hương vị dành cho bạn.</p>
+        <div className="coffee-intro-head">
+          <div>
+            <h2 id="menu-title">Cà phê cho mỗi ngày</h2>
+            <p>Từ vị cà phê đậm đà đến một ly sữa dịu nhẹ, luôn có một hương vị dành cho bạn.</p>
+          </div>
+          <Link href="/menu" className="coffee-intro-link">
+            <Icon name="cup" size={20} />
+            <span>Xem thực đơn chi tiết →</span>
+          </Link>
         </div>
-        <div className="menu-intro-note">
-          <Icon name="cup" size={28} />
-          <p>
-            Thực đơn phong phú với nhiều món ngon.<br />
-            <Link href="/menu" style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 600 }}>
-              Xem thực đơn chi tiết tại đây →
-            </Link>
-          </p>
+        <div className="coffee-pillars">
+          <article className="coffee-pillar">
+            <strong>Pha mới theo từng đơn</strong>
+            <p>Cân chỉnh độ đậm, đá và ghi chú riêng cho từng ly trước khi rời quầy.</p>
+          </article>
+          <article className="coffee-pillar">
+            <strong>Giao nhanh &amp; Freeship từ 200k</strong>
+            <p>Đóng gói chống tràn cẩn thận, theo dõi trạng thái trực tiếp trong tài khoản.</p>
+          </article>
+          <article className="coffee-pillar">
+            <strong>Thanh toán VietQR tức thì</strong>
+            <p>Quét mã từ mọi ứng dụng ngân hàng, hệ thống tự động xác nhận ngay khi tiền về.</p>
+          </article>
         </div>
       </section>
     </main>
@@ -283,16 +308,17 @@ function Application() {
             </nav>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="header-actions">
             <Button
               type="text"
+              className="header-cart-btn"
               onClick={() => navigate('/cart')}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px' }}
+              aria-label={`Giỏ hàng (${productCount} sản phẩm)`}
             >
-              <Badge count={productCount} size="small" offset={[2, -2]} style={{ backgroundColor: '#b3261e' }}>
-                <ShoppingCartOutlined style={{ fontSize: 20, color: '#333' }} />
+              <Badge count={productCount} size="small" offset={[2, -2]} className="header-cart-badge">
+                <ShoppingCartOutlined style={{ fontSize: 20, color: '#202020' }} />
               </Badge>
-              <span style={{ fontSize: 14, fontWeight: 500 }}>Giỏ hàng</span>
+              <span>Giỏ hàng</span>
             </Button>
 
             <nav className="header-nav" aria-label="Tài khoản">
@@ -345,7 +371,7 @@ function Application() {
 
 
       <footer className="site-footer">
-        <span>© {new Date().getFullYear()} 3T Coffee</span>
+        <span>© {new Date().getFullYear()} 3T Coffee — Cà phê rang xay mỗi ngày</span>
       </footer>
       {path !== '/admin' && !path.startsWith('/admin/') && <ChatWidget key={`${session?.user.id ?? 'guest'}-${getGeneration()}`} />}
     </div>

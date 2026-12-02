@@ -13,8 +13,8 @@
 .product-modal-image { aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: #faf5ef; }
 .product-modal-info { min-width: 0; }
 .product-modal-info h2, .product-modal-info h1 { font-size: clamp(22px, 3vw, 28px); line-height: 1.25; margin: 4px 0 10px; overflow-wrap: anywhere; }
-.product-modal-price { color: #b3261e; font-size: 26px; font-weight: 700; margin-bottom: 12px; }
-.product-modal-rating { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #857365; font-size: 13px; margin-bottom: 12px; }
+.product-modal-price { color: var(--espresso); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+.product-modal-rating { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #6b5b4f; font-size: 13px; margin-bottom: 12px; }
 .product-modal-description { color: #62544a; font-size: 14px; line-height: 1.7; margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .product-modal-quantity-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .product-modal-quantity { display: flex; align-items: center; gap: 6px; }

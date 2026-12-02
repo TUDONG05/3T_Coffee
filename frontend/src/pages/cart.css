@@ -1,9 +1,9 @@
 .cart-page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 40px 24px 64px; }
 .cart-heading { margin-bottom: 36px; }
 .cart-heading h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 36px); line-height: 1.2; }
-.cart-heading p { margin: 0; color: #777; font-size: 14px; }
+.cart-heading p { margin: 0; color: var(--muted); font-size: 14px; }
 .cart-layout { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr); align-items: stretch; gap: 24px; }
-.cart-products, .cart-summary { border: 1px solid #e8e8e8; border-radius: 8px; background: #fff; overflow: hidden; }
+.cart-products, .cart-summary { border: 1px solid #e8e8e8; border-radius: 4px; background: #fff; overflow: hidden; }
 .cart-table-heading, .cart-row { display: grid; grid-template-columns: 20px minmax(0, 2.3fr) minmax(75px, 1fr) 106px minmax(85px, 1fr) 32px; gap: 12px; align-items: center; }
 .cart-table-heading { position: sticky; top: 0; z-index: 1; padding: 16px 20px; background: #f7f7f7; font-size: 13px; font-weight: 600; }
 .cart-table-scroll { height: clamp(290px, calc(46dvh + 50px), 530px); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-gutter: stable; }

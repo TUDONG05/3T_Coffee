@@ -118,7 +118,39 @@ export default function MenuPage() {
     <main id="main-content" className="menu-page">
       <div className="menu-container">
         {/* Header Section */}
-        <h1 id="page-title" className="sr-only" tabIndex={-1}>Thực đơn</h1>
+        <header className="menu-header">
+          <div className="menu-header-left">
+            <h1 id="page-title" tabIndex={-1}>Thực đơn 3T Coffee</h1>
+            <p className="menu-subtitle">Chọn món yêu thích, tùy chỉnh đá đường và đặt giao tận nơi.</p>
+          </div>
+          {productData && (
+            <span className="product-count" aria-live="polite">
+              {productData.totalElements} món đang phục vụ
+            </span>
+          )}
+        </header>
+
+        {categories.length > 0 && (
+          <nav className="menu-category-pills" aria-label="Lọc nhanh danh mục">
+            <button
+              type="button"
+              className={`menu-pill${selectedCategory === '' ? ' is-active' : ''}`}
+              onClick={() => handleCategoryChange('')}
+            >
+              Tất cả
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`menu-pill${selectedCategory === cat.slug ? ' is-active' : ''}`}
+                onClick={() => handleCategoryChange(cat.slug)}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </nav>
+        )}
 
         {/* Filter Bar */}
         <form className="menu-filter-bar" onSubmit={handleSearch}>
@@ -208,8 +240,13 @@ export default function MenuPage() {
                           className="product-card-placeholder"
                           style={{ display: product.imageUrl ? 'none' : 'flex' }}
                         >
-                          <span className="placeholder-brand">Tu’s Coffee</span>
-                          <span className="placeholder-sub">Hình ảnh đang cập nhật</span>
+                          <img
+                            src="/images/coffee-placeholder.jpg"
+                            alt=""
+                            className="product-card-img"
+                            loading="lazy"
+                          />
+                          <span className="placeholder-caption">3T Coffee · Ảnh minh họa</span>
                         </div>
                       </div>
                     }

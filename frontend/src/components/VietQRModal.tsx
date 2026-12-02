@@ -193,7 +193,7 @@ export default function VietQRModal({
       centered
       destroyOnHidden
       title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, color: '#b3261e' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, color: 'var(--espresso)' }}>
           <QrcodeOutlined />
           <span>Thanh toán chuyển khoản VietQR (payOS)</span>
         </div>
@@ -205,7 +205,7 @@ export default function VietQRModal({
           title="Thanh toán thành công!"
           subTitle={`Đơn hàng ${orderCode} đã được thanh toán qua VietQR. 3T Coffee đang chuẩn bị món cho bạn.`}
           extra={[
-            <Button type="primary" key="close" onClick={onClose} style={{ background: '#b3261e', borderColor: '#b3261e' }}>
+            <Button type="primary" key="close" onClick={onClose} style={{ background: 'var(--coffee)', borderColor: 'var(--coffee)' }}>
               Đóng cửa sổ
             </Button>,
           ]}
@@ -289,7 +289,7 @@ export default function VietQRModal({
               </div>
             ) : null}
 
-            <div style={{ fontSize: 24, fontWeight: 700, color: '#b3261e', marginTop: 4 }}>
+            <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--espresso)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
               {amount.toLocaleString('vi-VN')} đ
             </div>
             <Space size={8} style={{ marginTop: 4 }}>
@@ -352,7 +352,7 @@ export default function VietQRModal({
                 icon={<ReloadOutlined />}
                 loading={refreshingQr}
                 onClick={handleRefreshQr}
-                style={{ background: '#b3261e', borderColor: '#b3261e', height: 46, fontWeight: 600 }}
+                style={{ background: 'var(--coffee)', borderColor: 'var(--coffee)', height: 46, fontWeight: 600 }}
               >
                 Tạo lại mã QR mới
               </Button>
@@ -363,7 +363,7 @@ export default function VietQRModal({
                 icon={<SyncOutlined spin={checking} />}
                 loading={checking}
                 onClick={handleSyncNow}
-                style={{ background: '#b3261e', borderColor: '#b3261e', height: 46, fontWeight: 600 }}
+                style={{ background: 'var(--coffee)', borderColor: 'var(--coffee)', height: 46, fontWeight: 600 }}
               >
                 Tôi đã chuyển khoản — Kiểm tra ngay
               </Button>
