@@ -104,7 +104,8 @@ if ([string]::IsNullOrWhiteSpace(`$env:DB_PASSWORD)) { `$env:DB_PASSWORD = '1234
 cd '$projectRoot'
 .\mvnw.cmd -pl :$serviceDir spring-boot:run
 "@
-    Start-Process powershell -ArgumentList "-NoExit", "-Command", $script
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $encoded
 }
 
 Write-Host "[1/5] Starting Identity Service (port 8081)..." -ForegroundColor Green
@@ -132,13 +133,22 @@ $feScript = @"
 cd '$projectRoot\frontend'
 npm run dev
 "@
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $feScript
+$feEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($feScript))
+Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $feEncoded
+
+$cfCmd = 'cloudflared'
+$cfDefault = 'C:\Program Files (x86)\cloudflared\cloudflared.exe'
+$cfSys = 'C:\Windows\System32\cloudflared.exe'
+if ((Test-Path $cfSys) -and ((Get-Item $cfSys).Length -eq 0) -and (Test-Path $cfDefault)) {
+    $cfCmd = "& `"$cfDefault`""
+    Write-Host "`n[WARN] Phat hien file C:\Windows\System32\cloudflared.exe bi rong (0 byte), hay dung ban that trong Program Files (x86)." -ForegroundColor Yellow
+}
 
 Write-Host "`nAll services have been launched in separate windows!" -ForegroundColor Yellow
 Write-Host "Open your browser at: http://localhost:5173" -ForegroundColor Cyan
 Write-Host "Admin Login: admin@3tcoffee.vn / Admin12345" -ForegroundColor White
 Write-Host "Customer Login: khachhang@gmail.com / Admin12345" -ForegroundColor White
 Write-Host "`n--- REAL VIETQR (payOS) WEBHOOK TUNNEL ---" -ForegroundColor Cyan
-Write-Host "1. Chay tunnel:  cloudflared tunnel --url http://localhost:8085" -ForegroundColor White
+Write-Host "1. Chay tunnel:  $cfCmd tunnel --url http://localhost:8085" -ForegroundColor White
 Write-Host "2. Copy URL https://*.trycloudflare.com va dan webhook vao my.payos.vn:" -ForegroundColor White
 Write-Host "   https://<tunnel-domain>/api/payments/payos/webhook" -ForegroundColor Green
