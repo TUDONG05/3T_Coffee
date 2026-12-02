@@ -13,6 +13,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -32,15 +33,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             try {
                 Claims claims = jwtTokenParser.parse(token);
                 if (claims != null) {
-                    Long userId = null;
-                    Object uidObj = claims.get("userId");
-                    if (uidObj instanceof Number num) {
-                        userId = num.longValue();
-                    } else if (claims.getSubject() != null) {
-                        try {
-                            userId = Long.parseLong(claims.getSubject());
-                        } catch (Exception ignored) {
-                        }
+                    Long userId = Long.parseLong(claims.getSubject());
+                    if (userId <= 0) {
+                        throw new IllegalArgumentException("Invalid subject");
                     }
 
                     String name = (String) claims.get("name");
@@ -60,7 +55,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             new UsernamePasswordAuthenticationToken(authUser, null, authorities);
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
+            } catch (ResponseStatusException ex) {
+                SecurityContextHolder.clearContext();
+                response.setStatus(ex.getStatusCode().value());
+                return;
             } catch (Exception ignored) {
+                SecurityContextHolder.clearContext();
             }
         }
         filterChain.doFilter(request, response);

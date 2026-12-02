@@ -20,4 +20,20 @@ public final class PaymentExceptions {
             super(message);
         }
     }
+
+    public static class PaymentUnauthorizedException extends RuntimeException {
+        public PaymentUnauthorizedException(String message) {
+            super(message);
+        }
+    }
+
+    public static class PaymentGatewayException extends RuntimeException {
+        public PaymentGatewayException(String message) {
+            super(message);
+        }
+
+        public PaymentGatewayException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
 }
