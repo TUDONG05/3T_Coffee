@@ -1,23 +1,24 @@
 package threet.coffee.order.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import threet.coffee.order.config.AuthUser;
+import threet.coffee.order.config.InternalRequestGuard;
 import threet.coffee.order.dto.OrderDtos.CreateOrderRequest;
 import threet.coffee.order.dto.OrderDtos.OrderDto;
 import threet.coffee.order.dto.OrderDtos.OrderPageResponse;
@@ -30,9 +31,11 @@ import threet.coffee.order.service.OrderService;
 public class OrderController {
 
     private final OrderService orderService;
+    private final InternalRequestGuard internalGuard;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, InternalRequestGuard internalGuard) {
         this.orderService = orderService;
+        this.internalGuard = internalGuard;
     }
 
     /**
@@ -67,6 +70,14 @@ public class OrderController {
     }
 
     /**
+     * Refresh / re-issue expired VietQR link for an unpaid active order.
+     */
+    @PostMapping("/{id}/payment/refresh")
+    public ResponseEntity<OrderDto> refreshPayment(@PathVariable Long id, @AuthenticationPrincipal AuthUser user) {
+        return ResponseEntity.ok(orderService.refreshPayment(id, user));
+    }
+
+    /**
      * Get order details by order ID.
      */
     @GetMapping("/{id}")
@@ -94,7 +105,10 @@ public class OrderController {
      * Webhook endpoint called by payment-service to update payment status.
      */
     @PostMapping("/webhook/payment-status")
-    public ResponseEntity<Void> paymentStatusWebhook(@RequestBody PaymentStatusWebhookRequest req) {
+    public ResponseEntity<Void> paymentStatusWebhook(
+            @RequestBody PaymentStatusWebhookRequest req,
+            HttpServletRequest httpRequest) {
+        internalGuard.requireInternal(httpRequest);
         orderService.updatePaymentStatusWebhook(req);
         return ResponseEntity.noContent().build();
     }

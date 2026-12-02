@@ -54,6 +54,7 @@ class OrderHistoryTests {
         registry.add("app.security.jwt.public-key", OrderTestTokens::publicKey);
         registry.add("app.services.catalog-url", OrderTestCatalog::url);
         registry.add("app.services.payment-url", () -> "http://127.0.0.1:" + payments.getAddress().getPort());
+        registry.add("app.internal.webhook-secret", () -> "history-test-secret");
     }
     @AfterAll static void stop() { payments.stop(0); }
     @LocalServerPort int port;
@@ -133,10 +134,16 @@ class OrderHistoryTests {
         }
         String admin = OrderTestTokens.token(999, "admin@test.local", "ADMIN");
         assertThat(write("PUT", "/" + order.getId() + "/status", "{\"status\":\"CONFIRMED\"}", admin).statusCode()).isEqualTo(409);
-        assertThat(write("POST", "/webhook/payment-status", "{\"orderId\":" + order.getId() + ",\"paymentStatus\":\"PAID\"}", null).statusCode()).isEqualTo(204);
+        assertThat(write("POST", "/webhook/payment-status", "{\"orderId\":" + order.getId() + ",\"paymentStatus\":\"PAID\"}", null).statusCode()).isEqualTo(403);
+        var webhookReq = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders/webhook/payment-status"))
+                .header("Content-Type", "application/json")
+                .header("X-Internal-Secret", "history-test-secret")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"orderId\":" + order.getId() + ",\"paymentStatus\":\"PAID\"}"))
+                .build();
+        assertThat(http.send(webhookReq, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(204);
         var stored = orders.findById(order.getId()).orElseThrow();
         assertThat(stored.getStatus()).isEqualTo("CANCELLED");
-        assertThat(stored.getPaymentStatus()).isEqualTo("PAID");
+        assertThat(stored.getPaymentStatus()).isEqualTo("UNPAID");
     }
 
     @Test void aCreatedOrderAppearsInTheVeryNextHistoryRequest() throws Exception {
