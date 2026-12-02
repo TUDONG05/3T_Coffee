@@ -160,6 +160,7 @@ export default function ChatWidget() {
     </section>}
     {createdOrder && paymentInfo && <VietQRModal key={createdOrder.id} open={paymentOpen} onClose={() => setPaymentOpen(false)}
       paymentInfo={paymentInfo} orderId={createdOrder.id} orderCode={createdOrder.orderCode} amount={createdOrder.totalAmount}
+      onOrderUpdated={(updated) => setCreatedOrder(updated)}
       onPaymentSuccess={() => setCreatedOrder(order => order?.paymentInfo ? { ...order, paymentInfo: { ...order.paymentInfo, status: 'SUCCESS' } } : order)}/>}
     <button ref={launcher} className={`coffee-chat-launcher${open ? ' is-open' : ''}`} type="button" disabled={!!checkoutItems} onClick={() => open ? close() : setOpen(true)} aria-label={open ? 'Thu gọn trợ lý 3T Coffee' : 'Mở trò chuyện với trợ lý 3T Coffee'} aria-expanded={open} aria-controls="coffee-chat-panel">
       {open ? <CloseOutlined/> : <CommentOutlined/>}<span className="coffee-chat-launcher-label">Hỏi 3T Coffee</span>

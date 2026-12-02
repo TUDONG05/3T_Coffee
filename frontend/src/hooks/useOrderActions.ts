@@ -37,7 +37,10 @@ export function useOrderActions(onChanged: () => void) {
         let latest = await api.request<Order>(`/orders/${order.id}`)
         if (!current()) return
         if (!canPayOrder(latest)) { changed.current(); throw new Error('Trạng thái đơn đã thay đổi. Vui lòng kiểm tra lại.') }
-        if (!latest.paymentInfo?.transactionCode || !resolveQrSource(latest.paymentInfo) || isPaymentExpired(latest.paymentInfo.expiredAt)) {
+        if (!latest.paymentInfo?.transactionCode
+          || !resolveQrSource(latest.paymentInfo)
+          || latest.paymentInfo.status !== 'PENDING'
+          || isPaymentExpired(latest.paymentInfo.expiredAt)) {
           latest = await api.request<Order>(`/orders/${order.id}/payment/refresh`, { method: 'POST' })
           if (!current()) return
         }

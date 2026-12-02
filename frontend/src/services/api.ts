@@ -37,7 +37,7 @@ function errorMessage(status: number, detail: string, path: string) {
   if (path === '/orders' && (status === 400 || status === 409)) return detail || 'Thông tin đặt hàng đã thay đổi. Vui lòng kiểm tra lại giỏ hàng.'
   if (path === '/orders' && (status === 502 || status === 503)) return detail || 'Cổng thanh toán VietQR đang tạm gián đoạn. Vui lòng thử lại sau ít phút.'
   if (status === 409 && /^\/orders\/\d+\/cancel$/.test(path)) return detail || 'Đơn hàng không còn đủ điều kiện hủy. Vui lòng tải lại danh sách.'
-  if ((path.startsWith('/payments/') || /^\/orders\/\d+\/payment\/refresh$/.test(path)) && detail && (status === 400 || status === 409 || status === 502 || status === 503)) return detail
+  if ((path.startsWith('/payments/') || /^\/orders\/\d+\/(payment\/refresh|status|cancel)$/.test(path)) && detail && (status === 400 || status === 409 || status === 502 || status === 503)) return detail
   if (path.startsWith('/auth/google')) {
     if (status === 401) return 'Không thể xác minh đăng nhập Google. Vui lòng thử lại.'
     if (status === 403) return 'Tài khoản đang bị khóa. Vui lòng liên hệ quản trị viên.'

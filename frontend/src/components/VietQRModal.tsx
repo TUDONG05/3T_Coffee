@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Modal, QRCode, Result, Space, Spin, Tag, Typography, message } from 'antd'
 import { ExportOutlined, QrcodeOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons'
 import { useAuth } from '../context/AuthContext'
+import { ApiError } from '../services/api'
 import {
   formatCountdown,
   isPaymentExpired,
@@ -30,6 +31,7 @@ export interface VietQRModalProps {
   orderCode: string
   amount: number
   onPaymentSuccess?: () => void
+  onOrderUpdated?: (order: Order) => void
 }
 
 function toPaymentInfo(tx: PaymentTransaction, fallback: PaymentInfo): PaymentInfo {
@@ -55,6 +57,7 @@ export default function VietQRModal({
   orderCode,
   amount,
   onPaymentSuccess,
+  onOrderUpdated,
 }: VietQRModalProps) {
   const { api, getGeneration } = useAuth()
   const [livePayment, setLivePayment] = useState<PaymentInfo | null>(paymentInfo)
@@ -95,10 +98,14 @@ export default function VietQRModal({
     return () => window.clearInterval(timer)
   }, [open, livePayment?.expiredAt, livePayment?.status])
 
+  const isExpired = livePayment?.status === 'EXPIRED'
+    || (livePayment?.status === 'PENDING'
+      && (secondsLeft !== null ? secondsLeft <= 0 : isPaymentExpired(livePayment?.expiredAt)))
+
   // Auto-poll payment status every 3 seconds while PENDING and unexpired
   useEffect(() => {
     if (!livePayment?.transactionCode) return
-    if (!shouldPollPayment(open, livePayment.status, livePayment.expiredAt)) return
+    if (isExpired || !shouldPollPayment(open, livePayment.status, livePayment.expiredAt)) return
 
     let cancelled = false
     const expectedGen = getGeneration()
@@ -122,13 +129,11 @@ export default function VietQRModal({
       cancelled = true
       window.clearInterval(interval)
     }
-  }, [open, livePayment?.transactionCode, livePayment?.status, livePayment?.expiredAt, api, getGeneration])
+  }, [open, isExpired, livePayment?.transactionCode, livePayment?.status, livePayment?.expiredAt, api, getGeneration])
 
   if (!livePayment) return null
 
   const isAlreadyPaid = livePayment.status === 'SUCCESS'
-  const isExpired = livePayment.status === 'EXPIRED'
-    || (livePayment.status === 'PENDING' && isPaymentExpired(livePayment.expiredAt))
   const isCancelled = livePayment.status === 'CANCELLED'
   const isPaidAfterCancel = livePayment.status === 'PAID_AFTER_CANCEL'
   const qrSource = resolveQrSource(livePayment)
@@ -165,9 +170,14 @@ export default function VietQRModal({
       if (refreshedOrder.paymentInfo) {
         setLivePayment(refreshedOrder.paymentInfo)
         setSecondsLeft(remainingSeconds(refreshedOrder.paymentInfo.expiredAt))
+        onOrderUpdated?.(refreshedOrder)
         message.success('Đã tạo mã VietQR mới.')
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        await handleSyncNow()
+        return
+      }
       setError(getError(err))
     } finally {
       setRefreshingQr(false)
