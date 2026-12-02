@@ -136,12 +136,19 @@ npm run dev
 $feEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($feScript))
 Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $feEncoded
 
-$cfCmd = 'cloudflared'
-$cfDefault = 'C:\Program Files (x86)\cloudflared\cloudflared.exe'
-$cfSys = 'C:\Windows\System32\cloudflared.exe'
-if ((Test-Path $cfSys) -and ((Get-Item $cfSys).Length -eq 0) -and (Test-Path $cfDefault)) {
-    $cfCmd = "& `"$cfDefault`""
-    Write-Host "`n[WARN] Phat hien file C:\Windows\System32\cloudflared.exe bi rong (0 byte), hay dung ban that trong Program Files (x86)." -ForegroundColor Yellow
+$ngrokLink = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ngrok.exe'
+$tunnelCmd = if (Get-Command ngrok -ErrorAction SilentlyContinue) {
+    'ngrok http 8085'
+} elseif (Test-Path $ngrokLink) {
+    "& `"$ngrokLink`" http 8085"
+} else {
+    $cfCmd = 'cloudflared'
+    $cfDefault = 'C:\Program Files (x86)\cloudflared\cloudflared.exe'
+    $cfSys = 'C:\Windows\System32\cloudflared.exe'
+    if ((Test-Path $cfSys) -and ((Get-Item $cfSys).Length -eq 0) -and (Test-Path $cfDefault)) {
+        $cfCmd = "& `"$cfDefault`""
+    }
+    "$cfCmd tunnel --url http://localhost:8085"
 }
 
 Write-Host "`nAll services have been launched in separate windows!" -ForegroundColor Yellow
@@ -149,6 +156,6 @@ Write-Host "Open your browser at: http://localhost:5173" -ForegroundColor Cyan
 Write-Host "Admin Login: admin@3tcoffee.vn / Admin12345" -ForegroundColor White
 Write-Host "Customer Login: khachhang@gmail.com / Admin12345" -ForegroundColor White
 Write-Host "`n--- REAL VIETQR (payOS) WEBHOOK TUNNEL ---" -ForegroundColor Cyan
-Write-Host "1. Chay tunnel:  $cfCmd tunnel --url http://localhost:8085" -ForegroundColor White
-Write-Host "2. Copy URL https://*.trycloudflare.com va dan webhook vao my.payos.vn:" -ForegroundColor White
+Write-Host "1. Chay tunnel:  $tunnelCmd" -ForegroundColor White
+Write-Host "2. Copy URL https://... va dan webhook vao my.payos.vn:" -ForegroundColor White
 Write-Host "   https://<tunnel-domain>/api/payments/payos/webhook" -ForegroundColor Green
