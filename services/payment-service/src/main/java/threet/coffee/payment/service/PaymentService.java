@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,27 +65,36 @@ public class PaymentService {
     private final TransactionTemplate transactionTemplate;
     private final PayosClient payosClient;
     private final PayosProperties payosProperties;
+    private final InternalRequestGuard internalGuard;
     private final String orderUrl;
-    private final String internalSecret;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient internalHttpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
     private final AtomicInteger orderCodeSeq = new AtomicInteger(0);
+    private final ReentrantLock[] initiateLocks = createStripedLocks(256);
 
     public PaymentService(
             PaymentTransactionRepository transactionRepository,
             TransactionTemplate transactionTemplate,
             PayosClient payosClient,
             PayosProperties payosProperties,
-            @Value("${app.services.order-url:http://localhost:8084}") String orderUrl,
-            @Value("${app.internal.webhook-secret:}") String internalSecret) {
+            InternalRequestGuard internalGuard,
+            @Value("${app.services.order-url:http://localhost:8084}") String orderUrl) {
         this.transactionRepository = transactionRepository;
         this.transactionTemplate = transactionTemplate;
         this.payosClient = payosClient;
         this.payosProperties = payosProperties;
+        this.internalGuard = internalGuard;
         this.orderUrl = orderUrl;
-        this.internalSecret = internalSecret == null ? "" : internalSecret.trim();
+    }
+
+    private static ReentrantLock[] createStripedLocks(int size) {
+        ReentrantLock[] locks = new ReentrantLock[size];
+        for (int i = 0; i < size; i++) {
+            locks[i] = new ReentrantLock();
+        }
+        return locks;
     }
 
     public PaymentTransactionResponse initiatePayment(InitiatePaymentRequest req) {
@@ -97,9 +107,19 @@ public class PaymentService {
             return initiateOfflinePayment(req, method);
         }
 
+        ReentrantLock lock = initiateLocks[Math.floorMod(req.orderId(), initiateLocks.length)];
+        lock.lock();
+        try {
+            return initiateVietqrPayment(req);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private PaymentTransactionResponse initiateVietqrPayment(InitiatePaymentRequest req) {
         // Step 1: Inspect existing transaction inside a short DB read transaction
         PaymentTransaction existing = transactionTemplate.execute(status ->
-                transactionRepository.findTopByOrderIdOrderByCreatedAtDesc(req.orderId()).orElse(null));
+                transactionRepository.findTopByOrderIdOrderByCreatedAtDescIdDesc(req.orderId()).orElse(null));
 
         if (existing != null) {
             if ("SUCCESS".equalsIgnoreCase(existing.getStatus())) {
@@ -179,7 +199,7 @@ public class PaymentService {
 
     private PaymentTransactionResponse initiateOfflinePayment(InitiatePaymentRequest req, String method) {
         PaymentTransaction saved = transactionTemplate.execute(status -> {
-            Optional<PaymentTransaction> existing = transactionRepository.findTopByOrderIdOrderByCreatedAtDesc(req.orderId());
+            Optional<PaymentTransaction> existing = transactionRepository.findTopByOrderIdOrderByCreatedAtDescIdDesc(req.orderId());
             if (existing.isPresent() && "PENDING".equalsIgnoreCase(existing.get().getStatus())
                     && method.equalsIgnoreCase(existing.get().getPaymentMethod())) {
                 return existing.get();
@@ -209,7 +229,7 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentTransactionResponse getTransactionByOrderId(Long orderId, AuthUser user) {
-        PaymentTransaction tx = transactionRepository.findTopByOrderIdOrderByCreatedAtDesc(orderId)
+        PaymentTransaction tx = transactionRepository.findTopByOrderIdOrderByCreatedAtDescIdDesc(orderId)
                 .orElseThrow(() -> new PaymentNotFoundException("Không tìm thấy giao dịch cho đơn hàng #" + orderId));
         checkAccess(tx, user);
         return PaymentTransactionResponse.fromEntity(tx);
@@ -217,7 +237,7 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentTransactionResponse getTransactionByOrderIdInternal(Long orderId) {
-        PaymentTransaction tx = transactionRepository.findTopByOrderIdOrderByCreatedAtDesc(orderId)
+        PaymentTransaction tx = transactionRepository.findTopByOrderIdOrderByCreatedAtDescIdDesc(orderId)
                 .orElseThrow(() -> new PaymentNotFoundException("Không tìm thấy giao dịch cho đơn hàng #" + orderId));
         return PaymentTransactionResponse.fromEntity(tx);
     }
@@ -285,14 +305,7 @@ public class PaymentService {
             if ("CANCELLED".equalsIgnoreCase(tx.getStatus())
                     || "EXPIRED".equalsIgnoreCase(tx.getStatus())
                     || "PAID_AFTER_CANCEL".equalsIgnoreCase(tx.getStatus())) {
-                tx.setStatus("PAID_AFTER_CANCEL");
-                if (tx.getPaidAt() == null) {
-                    tx.setPaidAt(Instant.now());
-                }
-                tx.setReconciliationNote("Nhận thanh toán sau khi giao dịch đã hủy/hết hạn (" + webhookAmount + " VND) — cần hoàn tiền thủ công.");
-                transactionRepository.save(tx);
-                log.error("Late payment received for cancelled/expired transaction: txCode={}, orderId={}",
-                        tx.getTransactionCode(), tx.getOrderId());
+                recordPaidAfterCancel(tx, "Nhận thanh toán sau khi giao dịch đã hủy/hết hạn (" + webhookAmount + " VND) — cần hoàn tiền thủ công.");
                 return new WebhookStateResult(tx, false, "PAID_AFTER_CANCEL");
             }
             if ("SUCCESS".equalsIgnoreCase(tx.getStatus())) {
@@ -327,6 +340,9 @@ public class PaymentService {
             String remoteStatus = remote.status() != null ? remote.status().toUpperCase() : "PENDING";
 
             if ("PAID".equals(remoteStatus)) {
+                if (remote.amountPaid() < tx.getAmount()) {
+                    throw new PaymentBadRequestException("Số tiền đã chuyển chưa đủ (" + remote.amountPaid() + "/" + tx.getAmount() + " VND).");
+                }
                 tx = markPaidAndSync(tx.getId());
             } else if ("CANCELLED".equals(remoteStatus) || "EXPIRED".equals(remoteStatus)) {
                 Long txId = tx.getId();
@@ -359,7 +375,7 @@ public class PaymentService {
 
     public void cancelPaymentForOrder(Long orderId, String reason) {
         PaymentTransaction existing = transactionTemplate.execute(status ->
-                transactionRepository.findTopByOrderIdOrderByCreatedAtDesc(orderId).orElse(null));
+                transactionRepository.findTopByOrderIdOrderByCreatedAtDescIdDesc(orderId).orElse(null));
         if (existing == null) {
             return;
         }
@@ -381,7 +397,19 @@ public class PaymentService {
                 markPaidAndSync(existing.getId());
                 throw new PaymentConflictException("Đơn hàng đã được thanh toán trên payOS, không thể hủy.");
             }
-            payosClient.cancelPaymentLink(existing.getPayosOrderCode(), reason);
+            try {
+                payosClient.cancelPaymentLink(existing.getPayosOrderCode(), reason, false);
+            } catch (PaymentGatewayException ex) {
+                PayosPaymentStatusData recheck = queryPayosStatusSafely(existing.getPayosOrderCode());
+                if (recheck != null && "PAID".equalsIgnoreCase(recheck.status())) {
+                    markPaidAndSync(existing.getId());
+                    throw new PaymentConflictException("Đơn hàng đã được thanh toán trên payOS, không thể hủy.");
+                }
+                if (recheck == null || (!"CANCELLED".equalsIgnoreCase(recheck.status())
+                        && !"EXPIRED".equalsIgnoreCase(recheck.status()))) {
+                    throw ex;
+                }
+            }
         }
 
         Long txId = existing.getId();
@@ -402,11 +430,10 @@ public class PaymentService {
         PaymentTransaction updated = transactionTemplate.execute(status -> {
             PaymentTransaction tx = transactionRepository.findByIdForUpdate(txId)
                     .orElseThrow(() -> new PaymentNotFoundException("Không tìm thấy giao dịch."));
-            if ("CANCELLED".equalsIgnoreCase(tx.getStatus()) || "EXPIRED".equalsIgnoreCase(tx.getStatus())) {
-                tx.setStatus("PAID_AFTER_CANCEL");
-                tx.setPaidAt(Instant.now());
-                tx.setReconciliationNote("Nhận thanh toán sau khi giao dịch đã hủy/hết hạn — cần hoàn tiền thủ công.");
-                return transactionRepository.save(tx);
+            if ("CANCELLED".equalsIgnoreCase(tx.getStatus())
+                    || "EXPIRED".equalsIgnoreCase(tx.getStatus())
+                    || "PAID_AFTER_CANCEL".equalsIgnoreCase(tx.getStatus())) {
+                return recordPaidAfterCancel(tx, "Nhận thanh toán sau khi giao dịch đã hủy/hết hạn — cần hoàn tiền thủ công.");
             }
             if (!"SUCCESS".equalsIgnoreCase(tx.getStatus())) {
                 tx.setStatus("SUCCESS");
@@ -420,6 +447,18 @@ public class PaymentService {
             return notifyOrderServiceAndMarkSynced(updated);
         }
         return updated;
+    }
+
+    private PaymentTransaction recordPaidAfterCancel(PaymentTransaction tx, String note) {
+        tx.setStatus("PAID_AFTER_CANCEL");
+        if (tx.getPaidAt() == null) {
+            tx.setPaidAt(Instant.now());
+        }
+        tx.setReconciliationNote(note);
+        PaymentTransaction saved = transactionRepository.save(tx);
+        log.error("Late payment received for cancelled/expired transaction: txCode={}, orderId={}",
+                saved.getTransactionCode(), saved.getOrderId());
+        return saved;
     }
 
     private PaymentTransaction notifyOrderServiceAndMarkSynced(PaymentTransaction tx) {
@@ -445,8 +484,8 @@ public class PaymentService {
                     .timeout(Duration.ofSeconds(4))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json));
-            if (!internalSecret.isBlank()) {
-                reqBuilder.header(InternalRequestGuard.SECRET_HEADER, internalSecret);
+            if (!internalGuard.getInternalSecret().isBlank()) {
+                reqBuilder.header(InternalRequestGuard.SECRET_HEADER, internalGuard.getInternalSecret());
             }
 
             HttpResponse<String> response = internalHttpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());

@@ -30,9 +30,15 @@ public class InternalRequestGuard {
     @PostConstruct
     void validateConfig() {
         boolean isTest = Arrays.asList(environment.getActiveProfiles()).contains("test");
-        if (!isTest && (internalSecret.isBlank() || "dev-internal-secret".equals(internalSecret))) {
+        if (!isTest && (internalSecret.isBlank()
+                || "dev-internal-secret".equals(internalSecret)
+                || "local-internal-secret-replace-me".equals(internalSecret))) {
             throw new IllegalStateException("INTERNAL_WEBHOOK_SECRET must be set to a non-default value outside test profile");
         }
+    }
+
+    public String getInternalSecret() {
+        return internalSecret;
     }
 
     public void requireInternal(HttpServletRequest request) {

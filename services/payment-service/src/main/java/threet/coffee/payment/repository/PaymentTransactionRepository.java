@@ -24,9 +24,9 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     @Query("SELECT p FROM PaymentTransaction p WHERE p.id = :id")
     Optional<PaymentTransaction> findByIdForUpdate(@Param("id") Long id);
 
-    Optional<PaymentTransaction> findTopByOrderIdOrderByCreatedAtDesc(Long orderId);
+    Optional<PaymentTransaction> findTopByOrderIdOrderByCreatedAtDescIdDesc(Long orderId);
 
-    Optional<PaymentTransaction> findTopByOrderCodeOrderByCreatedAtDesc(String orderCode);
+    Optional<PaymentTransaction> findTopByOrderCodeOrderByCreatedAtDescIdDesc(String orderCode);
 
     List<PaymentTransaction> findByUserIdOrderByCreatedAtDesc(Long userId);
 }

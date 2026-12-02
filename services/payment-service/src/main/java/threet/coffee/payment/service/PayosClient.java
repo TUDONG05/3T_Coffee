@@ -110,14 +110,21 @@ public class PayosClient {
     }
 
     public void cancelPaymentLink(long orderCode, String reason) {
+        cancelPaymentLink(orderCode, reason, true);
+    }
+
+    public void cancelPaymentLink(long orderCode, String reason, boolean bestEffort) {
         ensureConfigured();
         Map<String, Object> body = Map.of("cancellationReason",
                 reason != null && !reason.isBlank() ? reason : "Khách hàng hủy đơn");
         try {
             postJson("/v2/payment-requests/" + orderCode + "/cancel", body);
         } catch (PaymentGatewayException ex) {
-            // If link is already cancelled/expired on payOS, treat cancellation as idempotent best-effort.
-            log.warn("payOS cancel returned notice for orderCode={}: {}", orderCode, ex.getMessage());
+            if (bestEffort) {
+                log.warn("payOS cancel returned notice for orderCode={}: {}", orderCode, ex.getMessage());
+                return;
+            }
+            throw ex;
         }
     }
 
