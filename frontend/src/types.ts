@@ -108,11 +108,14 @@ export interface CartItem {
 export interface PaymentInfo {
   transactionCode: string
   status: string
+  qrCode?: string | null
+  checkoutUrl?: string | null
   vietqrUrl: string | null
   bankName: string | null
   accountNo: string | null
   accountName: string | null
   transferContent: string | null
+  expiredAt?: string | null
 }
 
 export interface OrderItem {
@@ -164,11 +167,14 @@ export interface PaymentTransaction {
   amount: number
   paymentMethod: string
   status: string
+  qrCode?: string | null
+  checkoutUrl?: string | null
   vietqrUrl?: string
   bankName?: string
   accountNo?: string
   accountName?: string
   transferContent?: string
+  expiredAt?: string | null
   paidAt?: string
   createdAt: string
 }
