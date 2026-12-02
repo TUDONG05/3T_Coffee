@@ -103,12 +103,20 @@ public final class OrderDtos {
     public record PaymentInfo(
             String transactionCode,
             String status,
+            String qrCode,
+            String checkoutUrl,
             String vietqrUrl,
             String bankName,
             String accountNo,
             String accountName,
-            String transferContent
-    ) {}
+            String transferContent,
+            Instant expiredAt
+    ) {
+        public PaymentInfo(String transactionCode, String status, String vietqrUrl,
+                           String bankName, String accountNo, String accountName, String transferContent) {
+            this(transactionCode, status, null, null, vietqrUrl, bankName, accountNo, accountName, transferContent, null);
+        }
+    }
 
     public record OrderDto(
             Long id,
