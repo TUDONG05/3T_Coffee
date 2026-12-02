@@ -91,7 +91,7 @@ if (Test-Path `$envPath) {
     }
 }
 if ([string]::IsNullOrWhiteSpace(`$env:DB_PASSWORD)) { `$env:DB_PASSWORD = '12345678' }
-`$env:DB_URL = 'jdbc:mysql://localhost:3306/$dbName?connectionTimeZone=UTC'
+`$env:DB_URL = 'jdbc:mysql://localhost:3306/${dbName}?connectionTimeZone=UTC'
 `$env:DB_USERNAME = 'root'
 `$env:SERVER_PORT = '$port'
 "@
@@ -102,7 +102,7 @@ if ([string]::IsNullOrWhiteSpace(`$env:DB_PASSWORD)) { `$env:DB_PASSWORD = '1234
     $script += @"
 
 cd '$projectRoot'
-.\mvnw.cmd -pl :$serviceDir spring-boot:run
+.\mvnw.cmd -pl :${serviceDir} spring-boot:run
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
     Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $encoded
