@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import type { Order } from '../types'
 import { cartItemKey, selectedCartSummary } from '../services/cart'
+import { notifyOrderCreated } from '../services/orders'
 import './cart.css'
 
 const money = (value: number) => `${value.toLocaleString('vi-VN')} đ`
@@ -114,6 +115,6 @@ export default function CartPage() {
       </div>
     </>}
     <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} items={selectedItems} onOrderSuccess={orderSuccess}/>
-    {createdOrder && <VietQRModal open onClose={() => { setCreatedOrder(null); navigate('/oder') }} paymentInfo={createdOrder.paymentInfo || null} orderCode={createdOrder.orderCode} amount={createdOrder.totalAmount} onPaymentSuccess={() => {}}/>}
+    {createdOrder && <VietQRModal open onClose={() => { setCreatedOrder(null); navigate('/oder') }} paymentInfo={createdOrder.paymentInfo || null} orderId={createdOrder.id} orderCode={createdOrder.orderCode} amount={createdOrder.totalAmount} onPaymentSuccess={() => notifyOrderCreated(createdOrder)}/>}
   </main>
 }

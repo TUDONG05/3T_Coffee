@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getError } from '../components/ui'
 import { canPayOrder } from '../services/orders'
+import { isPaymentExpired, resolveQrSource } from '../services/payment'
 import type { Order } from '../types'
 
 export function useOrderActions(onChanged: () => void) {
@@ -33,10 +34,16 @@ export function useOrderActions(onChanged: () => void) {
         setSuccess(`Đã hủy đơn ${order.orderCode}.`)
         changed.current()
       } else {
-        const latest = await api.request<Order>(`/orders/${order.id}`)
+        let latest = await api.request<Order>(`/orders/${order.id}`)
         if (!current()) return
         if (!canPayOrder(latest)) { changed.current(); throw new Error('Trạng thái đơn đã thay đổi. Vui lòng kiểm tra lại.') }
-        if (!latest.paymentInfo?.transactionCode || !latest.paymentInfo.vietqrUrl) throw new Error('Chưa tải được thông tin thanh toán. Vui lòng thử lại sau.')
+        if (!latest.paymentInfo?.transactionCode || !resolveQrSource(latest.paymentInfo) || isPaymentExpired(latest.paymentInfo.expiredAt)) {
+          latest = await api.request<Order>(`/orders/${order.id}/payment/refresh`, { method: 'POST' })
+          if (!current()) return
+        }
+        if (!latest.paymentInfo?.transactionCode || !resolveQrSource(latest.paymentInfo)) {
+          throw new Error('Chưa tải được thông tin thanh toán. Vui lòng thử lại sau.')
+        }
         setPaymentOrder(latest)
       }
     } catch (failure) {

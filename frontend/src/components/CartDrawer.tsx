@@ -18,6 +18,7 @@ import { useCart } from '../context/CartContext'
 import CheckoutModal from './CheckoutModal'
 import VietQRModal from './VietQRModal'
 import type { Order } from '../types'
+import { notifyOrderCreated } from '../services/orders'
 import { navigate } from './navigation'
 
 const { Text } = Typography
@@ -239,10 +240,11 @@ export default function CartDrawer() {
             navigate('/oder')
           }}
           paymentInfo={createdOrder.paymentInfo || null}
+          orderId={createdOrder.id}
           orderCode={createdOrder.orderCode}
           amount={createdOrder.totalAmount}
           onPaymentSuccess={() => {
-            // Keep modal open or navigate
+            notifyOrderCreated(createdOrder)
           }}
         />
       )}
