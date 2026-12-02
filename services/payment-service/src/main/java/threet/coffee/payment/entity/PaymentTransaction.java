@@ -39,6 +39,21 @@ public class PaymentTransaction {
     @Column(name = "status", nullable = false, length = 30)
     private String status;
 
+    @Column(name = "provider", nullable = false, length = 30)
+    private String provider = "PAYOS";
+
+    @Column(name = "payos_order_code", unique = true)
+    private Long payosOrderCode;
+
+    @Column(name = "payment_link_id", length = 100)
+    private String paymentLinkId;
+
+    @Column(name = "qr_code", length = 1000)
+    private String qrCode;
+
+    @Column(name = "checkout_url", length = 500)
+    private String checkoutUrl;
+
     @Column(name = "vietqr_url", length = 500)
     private String vietqrUrl;
 
@@ -54,8 +69,23 @@ public class PaymentTransaction {
     @Column(name = "transfer_content", length = 100)
     private String transferContent;
 
+    @Column(name = "expired_at")
+    private Instant expiredAt;
+
     @Column(name = "paid_at")
     private Instant paidAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancellation_reason", length = 255)
+    private String cancellationReason;
+
+    @Column(name = "order_synced", nullable = false)
+    private boolean orderSynced = false;
+
+    @Column(name = "reconciliation_note", length = 500)
+    private String reconciliationNote;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -66,30 +96,11 @@ public class PaymentTransaction {
     public PaymentTransaction() {
     }
 
-    public PaymentTransaction(Long id, String transactionCode, Long orderId, String orderCode, Long userId,
-                              Long amount, String paymentMethod, String status, String vietqrUrl,
-                              String bankName, String accountNo, String accountName, String transferContent,
-                              Instant paidAt, Instant createdAt, Instant updatedAt) {
-        this.id = id;
-        this.transactionCode = transactionCode;
-        this.orderId = orderId;
-        this.orderCode = orderCode;
-        this.userId = userId;
-        this.amount = amount;
-        this.paymentMethod = paymentMethod;
-        this.status = status;
-        this.vietqrUrl = vietqrUrl;
-        this.bankName = bankName;
-        this.accountNo = accountNo;
-        this.accountName = accountName;
-        this.transferContent = transferContent;
-        this.paidAt = paidAt;
-        this.createdAt = createdAt;
-        this.updatedAt = updatedAt;
-    }
-
     @PrePersist
     void prePersist() {
+        if (provider == null) {
+            provider = "PAYOS";
+        }
         if (createdAt == null) {
             createdAt = Instant.now();
         }
@@ -167,6 +178,46 @@ public class PaymentTransaction {
         this.status = status;
     }
 
+    public String getProvider() {
+        return provider;
+    }
+
+    public void setProvider(String provider) {
+        this.provider = provider;
+    }
+
+    public Long getPayosOrderCode() {
+        return payosOrderCode;
+    }
+
+    public void setPayosOrderCode(Long payosOrderCode) {
+        this.payosOrderCode = payosOrderCode;
+    }
+
+    public String getPaymentLinkId() {
+        return paymentLinkId;
+    }
+
+    public void setPaymentLinkId(String paymentLinkId) {
+        this.paymentLinkId = paymentLinkId;
+    }
+
+    public String getQrCode() {
+        return qrCode;
+    }
+
+    public void setQrCode(String qrCode) {
+        this.qrCode = qrCode;
+    }
+
+    public String getCheckoutUrl() {
+        return checkoutUrl;
+    }
+
+    public void setCheckoutUrl(String checkoutUrl) {
+        this.checkoutUrl = checkoutUrl;
+    }
+
     public String getVietqrUrl() {
         return vietqrUrl;
     }
@@ -207,12 +258,52 @@ public class PaymentTransaction {
         this.transferContent = transferContent;
     }
 
+    public Instant getExpiredAt() {
+        return expiredAt;
+    }
+
+    public void setExpiredAt(Instant expiredAt) {
+        this.expiredAt = expiredAt;
+    }
+
     public Instant getPaidAt() {
         return paidAt;
     }
 
     public void setPaidAt(Instant paidAt) {
         this.paidAt = paidAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(Instant cancelledAt) {
+        this.cancelledAt = cancelledAt;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public boolean isOrderSynced() {
+        return orderSynced;
+    }
+
+    public void setOrderSynced(boolean orderSynced) {
+        this.orderSynced = orderSynced;
+    }
+
+    public String getReconciliationNote() {
+        return reconciliationNote;
+    }
+
+    public void setReconciliationNote(String reconciliationNote) {
+        this.reconciliationNote = reconciliationNote;
     }
 
     public Instant getCreatedAt() {

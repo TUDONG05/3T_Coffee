@@ -36,11 +36,14 @@ public final class PaymentDtos {
             Long amount,
             String paymentMethod,
             String status,
+            String qrCode,
+            String checkoutUrl,
             String vietqrUrl,
             String bankName,
             String accountNo,
             String accountName,
             String transferContent,
+            Instant expiredAt,
             Instant paidAt,
             Instant createdAt
     ) {
@@ -54,11 +57,14 @@ public final class PaymentDtos {
                     tx.getAmount(),
                     tx.getPaymentMethod(),
                     tx.getStatus(),
+                    tx.getQrCode(),
+                    tx.getCheckoutUrl(),
                     tx.getVietqrUrl(),
                     tx.getBankName(),
                     tx.getAccountNo(),
                     tx.getAccountName(),
                     tx.getTransferContent(),
+                    tx.getExpiredAt(),
                     tx.getPaidAt(),
                     tx.getCreatedAt()
             );
@@ -70,6 +76,13 @@ public final class PaymentDtos {
             String orderCode,
             String paymentStatus,
             String transactionCode
+    ) {}
+
+    public record PaymentSyncResponse(
+            boolean paid,
+            String status,
+            String message,
+            PaymentTransactionResponse transaction
     ) {}
 
     public record PaymentConfirmResponse(
