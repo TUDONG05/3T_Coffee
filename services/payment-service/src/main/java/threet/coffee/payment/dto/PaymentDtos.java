@@ -85,9 +85,5 @@ public final class PaymentDtos {
             PaymentTransactionResponse transaction
     ) {}
 
-    public record PaymentConfirmResponse(
-            boolean success,
-            String message,
-            PaymentTransactionResponse transaction
-    ) {}
+    public record CancelPaymentRequest(String reason) {}
 }
