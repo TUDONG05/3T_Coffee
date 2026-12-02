@@ -48,8 +48,8 @@ if ([string]::IsNullOrWhiteSpace($dotEnv['INTERNAL_WEBHOOK_SECRET']) -or
     }
     if (Test-Path $envFile) {
         $content = Get-Content -Path $envFile -Raw -Encoding UTF8
-        if ($content -match '(?m)^INTERNAL_WEBHOOK_SECRET=.*$') {
-            $content = [regex]::Replace($content, '(?m)^INTERNAL_WEBHOOK_SECRET=.*$', "INTERNAL_WEBHOOK_SECRET=$generatedSecret")
+        if ($content -match '(?m)^INTERNAL_WEBHOOK_SECRET=[^\r\n]*') {
+            $content = [regex]::Replace($content, '(?m)^INTERNAL_WEBHOOK_SECRET=[^\r\n]*', "INTERNAL_WEBHOOK_SECRET=$generatedSecret")
             Set-Content -Path $envFile -Value $content -NoNewline -Encoding UTF8
         } else {
             $prefix = if ($content.Length -gt 0 -and -not $content.EndsWith("`n")) { "`r`n" } else { "" }
@@ -85,7 +85,7 @@ if (Test-Path `$envPath) {
         if ((`$v.StartsWith('"') -and `$v.EndsWith('"')) -or (`$v.StartsWith("'") -and `$v.EndsWith("'"))) {
             if (`$v.Length -ge 2) { `$v = `$v.Substring(1, `$v.Length - 2) }
         }
-        if (-not [string]::IsNullOrEmpty(`$k) -and [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable(`$k))) {
+        if (-not [string]::IsNullOrEmpty(`$k)) {
             [Environment]::SetEnvironmentVariable(`$k, `$v, 'Process')
         }
     }
