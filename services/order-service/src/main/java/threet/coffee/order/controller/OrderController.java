@@ -106,7 +106,7 @@ public class OrderController {
      */
     @PostMapping("/webhook/payment-status")
     public ResponseEntity<Void> paymentStatusWebhook(
-            @RequestBody PaymentStatusWebhookRequest req,
+            @Valid @RequestBody PaymentStatusWebhookRequest req,
             HttpServletRequest httpRequest) {
         internalGuard.requireInternal(httpRequest);
         orderService.updatePaymentStatusWebhook(req);

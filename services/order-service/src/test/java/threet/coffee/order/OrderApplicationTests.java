@@ -209,6 +209,52 @@ class OrderApplicationTests {
                 .build(), HttpResponse.BodyHandlers.ofString());
         assertThat(adminCancelResp.statusCode()).isEqualTo(200);
         assertThat(OrderTestPayment.CANCEL_COUNT.get()).isEqualTo(cancelsBefore + 1);
+
+        // 6b. Late webhook on already CANCELLED order must NOT flip order to PAID/CONFIRMED
+        String order2Code = mapper.readTree(order2Resp.body()).path("orderCode").asText();
+        String lateWebhookBody = String.format("""
+                {"orderId":%d,"orderCode":"%s","paymentStatus":"PAID","transactionCode":"TXNLATE1"}
+                """, order2Id, order2Code);
+        var lateWebhookResp = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders/webhook/payment-status"))
+                .header("Content-Type", "application/json")
+                .header("X-Internal-Secret", OrderTestPayment.TEST_SECRET)
+                .POST(HttpRequest.BodyPublishers.ofString(lateWebhookBody))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(lateWebhookResp.statusCode()).isEqualTo(204);
+
+        var order2After = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders/" + order2Id))
+                .header("Authorization", "Bearer " + customerToken)
+                .GET()
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(order2After.statusCode()).isEqualTo(200);
+        assertThat(order2After.body()).contains("\"status\":\"CANCELLED\"");
+        assertThat(order2After.body()).contains("\"paymentStatus\":\"UNPAID\"");
+
+        // 7. Admin cannot cancel an already PAID VIETQR order (409)
+        var paidCancelResp = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders/" + orderId + "/status"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + adminToken)
+                .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"CANCELLED\"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(paidCancelResp.statusCode()).isEqualTo(409);
+
+        // 8. Customer can cancel an unpaid VIETQR order -> triggers internal/cancel/{id}
+        var order3Resp = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + customerToken)
+                .POST(HttpRequest.BodyPublishers.ofString(orderBody))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        Long order3Id = mapper.readTree(order3Resp.body()).path("id").asLong();
+        int cancelsBeforeCustomer = OrderTestPayment.CANCEL_COUNT.get();
+
+        var customerCancelResp = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders/" + order3Id + "/cancel"))
+                .header("Authorization", "Bearer " + customerToken)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(customerCancelResp.statusCode()).isEqualTo(200);
+        assertThat(customerCancelResp.body()).contains("\"status\":\"CANCELLED\"");
+        assertThat(OrderTestPayment.CANCEL_COUNT.get()).isEqualTo(cancelsBeforeCustomer + 1);
     }
 
     @Test

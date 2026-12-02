@@ -324,11 +324,27 @@ public class OrderService {
 
     public OrderDto updateOrderStatus(Long orderId, UpdateOrderStatusRequest req) {
         String targetStatus = req.status().toUpperCase(Locale.ROOT);
+        String targetPaymentStatus = req.paymentStatus() != null && !req.paymentStatus().isBlank()
+                ? req.paymentStatus().trim().toUpperCase(Locale.ROOT)
+                : null;
+        if (targetPaymentStatus != null
+                && !Set.of("UNPAID", "PAID", "FAILED", "REFUNDED").contains(targetPaymentStatus)) {
+            throw new OrderBadRequestException("Trạng thái thanh toán không hợp lệ: " + targetPaymentStatus);
+        }
+
         boolean shouldCancelPayment = Boolean.TRUE.equals(transactionTemplate.execute(st -> {
             Order order = orderRepository.findById(orderId)
                     .orElseThrow(() -> new OrderNotFoundException("Không tìm thấy đơn hàng #" + orderId));
             if ("CANCELLED".equals(order.getStatus()) && !"CANCELLED".equals(targetStatus)) {
                 throw new OrderConflictException("Đơn đã hủy không thể chuyển lại sang trạng thái đang xử lý.");
+            }
+            if ("CANCELLED".equals(targetStatus) && !"CANCELLED".equals(order.getStatus())
+                    && "VIETQR".equalsIgnoreCase(order.getPaymentMethod())
+                    && !"UNPAID".equalsIgnoreCase(order.getPaymentStatus())) {
+                throw new OrderConflictException("Đơn hàng VietQR đã thanh toán, không thể chuyển sang đã hủy.");
+            }
+            if ("PAID".equalsIgnoreCase(order.getPaymentStatus()) && "UNPAID".equals(targetPaymentStatus)) {
+                throw new OrderConflictException("Không thể đặt lại trạng thái chưa thanh toán cho đơn đã thanh toán.");
             }
             return "CANCELLED".equals(targetStatus)
                     && !"CANCELLED".equals(order.getStatus())
@@ -346,9 +362,17 @@ public class OrderService {
             if ("CANCELLED".equals(order.getStatus()) && !"CANCELLED".equals(targetStatus)) {
                 throw new OrderConflictException("Đơn đã hủy không thể chuyển lại sang trạng thái đang xử lý.");
             }
+            if ("CANCELLED".equals(targetStatus) && !"CANCELLED".equals(order.getStatus())
+                    && "VIETQR".equalsIgnoreCase(order.getPaymentMethod())
+                    && !"UNPAID".equalsIgnoreCase(order.getPaymentStatus())) {
+                throw new OrderConflictException("Đơn hàng VietQR đã thanh toán, không thể chuyển sang đã hủy.");
+            }
+            if ("PAID".equalsIgnoreCase(order.getPaymentStatus()) && "UNPAID".equals(targetPaymentStatus)) {
+                throw new OrderConflictException("Không thể đặt lại trạng thái chưa thanh toán cho đơn đã thanh toán.");
+            }
             order.setStatus(targetStatus);
-            if (req.paymentStatus() != null && !req.paymentStatus().isBlank()) {
-                order.setPaymentStatus(req.paymentStatus().toUpperCase(Locale.ROOT));
+            if (targetPaymentStatus != null) {
+                order.setPaymentStatus(targetPaymentStatus);
             }
             order.getItems().size();
             return orderRepository.save(order);
@@ -416,16 +440,7 @@ public class OrderService {
 
     private void callCancelPayment(Long orderId, String reason) {
         try {
-            String json = objectMapper.writeValueAsString(Map.of("reason", reason));
-            HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(URI.create(paymentUrl + "/api/payments/internal/cancel/" + orderId))
-                    .timeout(Duration.ofSeconds(6))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json));
-            if (!internalGuard.getInternalSecret().isBlank()) {
-                reqBuilder.header(InternalRequestGuard.SECRET_HEADER, internalGuard.getInternalSecret());
-            }
-
-            HttpResponse<String> resp = paymentHttpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = sendCancelPaymentRequest(orderId, reason, Duration.ofSeconds(6));
             if (resp.statusCode() == 409) {
                 throw new OrderConflictException("Đơn hàng đã được thanh toán trên payOS, không thể hủy.");
             }
@@ -447,17 +462,21 @@ public class OrderService {
 
     private void cancelPaymentBestEffort(Long orderId, String reason) {
         try {
-            String json = objectMapper.writeValueAsString(Map.of("reason", reason));
-            HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(URI.create(paymentUrl + "/api/payments/internal/cancel/" + orderId))
-                    .timeout(Duration.ofSeconds(3))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json));
-            if (!internalGuard.getInternalSecret().isBlank()) {
-                reqBuilder.header(InternalRequestGuard.SECRET_HEADER, internalGuard.getInternalSecret());
-            }
-            paymentHttpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.discarding());
+            sendCancelPaymentRequest(orderId, reason, Duration.ofSeconds(3));
         } catch (Exception ignored) {
         }
+    }
+
+    private HttpResponse<String> sendCancelPaymentRequest(Long orderId, String reason, Duration timeout) throws Exception {
+        String json = objectMapper.writeValueAsString(Map.of("reason", reason));
+        HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(URI.create(paymentUrl + "/api/payments/internal/cancel/" + orderId))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+        if (!internalGuard.getInternalSecret().isBlank()) {
+            reqBuilder.header(InternalRequestGuard.SECRET_HEADER, internalGuard.getInternalSecret());
+        }
+        return paymentHttpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private PaymentInfo fetchPaymentInfoSilently(Long orderId, String bearer) {
