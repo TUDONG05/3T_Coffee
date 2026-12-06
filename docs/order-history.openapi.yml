@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Customer orders
-  version: 1.1.0
+  version: 1.1.1
   description: Order snapshots belong to order-service. History never queries payment or catalog databases/services; payment information is loaded on demand from the existing order detail API.
 servers:
   - url: http://localhost:8080/api
@@ -34,7 +34,12 @@ paths:
               required: [customerName, customerPhone, shippingAddress, paymentMethod, items]
               properties:
                 customerName: {type: string, maxLength: 120}
-                customerPhone: {type: string, maxLength: 20}
+                customerPhone:
+                  type: string
+                  minLength: 9
+                  maxLength: 15
+                  pattern: '^[0-9]{9,15}$'
+                  description: Trimmed before validation. Must contain 9-15 ASCII digits; letters and formatting symbols are rejected.
                 shippingAddress: {type: string, maxLength: 500}
                 notes: {type: string, maxLength: 500, nullable: true}
                 paymentMethod: {type: string, enum: [COD, VIETQR]}
@@ -58,7 +63,7 @@ paths:
               items: [{productId: 1, quantity: 2, unitPrice: 35000}]
       responses:
         '201': {description: Saved OrderDto or the original order for a retry. Replays may omit paymentInfo; use the existing detail API to load it on demand.}
-        '400': {description: Invalid UUID header, item quantity, payment method or delivery field length}
+        '400': {description: Invalid UUID header, item quantity, payment method, phone format or delivery field length}
         '401': {description: Authentication required}
         '409': {description: Product missing/unavailable, quote changed, or key already used for different contents}
         '503': {description: Catalog unavailable or invalid; order and request reservation are rolled back so retry is safe}

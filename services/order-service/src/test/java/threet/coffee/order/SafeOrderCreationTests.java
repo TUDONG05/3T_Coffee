@@ -13,6 +13,8 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -85,6 +87,26 @@ class SafeOrderCreationTests {
         return mapper.readTree(result.body());
     }
     String key() { return UUID.randomUUID().toString(); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "090abc1234", "abcdef", "12345678", "1234567890123456",
+            "+84901234567", "090 123 4567", "(090)1234567", "090-123-4567", "０９０１２３４５６７"})
+    void invalidPhonesDoNotCreateOrdersOrCallDependencies(String phone) throws Exception {
+        var response = create(710, key(), body(1, 35000).replace("0348901578", phone));
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
+        assertThat(orders.count()).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_submissions", Integer.class)).isZero();
+        assertThat(catalogCalls).hasValue(0);
+        assertThat(paymentCalls).hasValue(0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0901234567", "123456789", "123456789012345", " 0901234567 "})
+    void validDigitPhonesPreserveLeadingZeroAndTrimOuterWhitespace(String phone) throws Exception {
+        var result = created(711, key(), body(1, 35000).replace("0348901578", phone));
+        assertThat(result.path("customerPhone").asText()).isEqualTo(phone.trim());
+        assertThat(orders.count()).isEqualTo(1);
+    }
 
     @Test void snapshotsAndTotalsComeFromCatalogAndPriceChangesRequireConfirmation() throws Exception {
         assertThat(create(701, key(), body(2, 1)).statusCode()).isEqualTo(409);
