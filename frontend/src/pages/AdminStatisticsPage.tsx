@@ -17,8 +17,23 @@ export default function AdminStatisticsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [days, setDays] = useState(30)
+  const [period, setPeriod] = useState<number | 'custom'>(30)
+  const [from, setFrom] = useState(() => {
+    const date = new Date()
+    date.setDate(date.getDate() - 29)
+    return dayKey(date)
+  })
   const [end, setEnd] = useState(() => dayKey(new Date()))
+  const days = Math.round((new Date(`${end}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000) + 1
+
+  function selectPeriod(value: number | 'custom') {
+    setPeriod(value)
+    if (value === 'custom') return
+    const today = new Date()
+    setEnd(dayKey(today))
+    today.setDate(today.getDate() - value + 1)
+    setFrom(dayKey(today))
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -92,7 +107,7 @@ export default function AdminStatisticsPage() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `3t-coffee-thong-ke-${end}.csv`
+    link.download = `3t-coffee-thong-ke-${from}-${end}.csv`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -113,8 +128,15 @@ export default function AdminStatisticsPage() {
       <div className="statistics-actions"><Button icon={<ReloadOutlined />} onClick={() => setAttempt(value => value + 1)} loading={loading} aria-label="Tải lại thống kê" /><Button icon={<DownloadOutlined />} onClick={exportReport} disabled={loading || !!error || !stats.current.length}>Xuất báo cáo</Button></div>
     </header>
     <div className="statistics-filters">
-      <Select aria-label="Khoảng thời gian" value={days} onChange={setDays} options={[{ value: 1, label: 'Hôm nay / 1 ngày' }, { value: 7, label: '7 ngày' }, { value: 30, label: '30 ngày' }]} />
-      <label>Đến ngày <input type="date" value={end} max="9999-12-31" onChange={event => { if (event.target.value) setEnd(event.target.value) }} /></label>
+      <Select<number | 'custom'> aria-label="Khoảng thời gian" value={period} onChange={selectPeriod} options={[{ value: 1, label: 'Hôm nay' }, { value: 7, label: '7 ngày' }, { value: 30, label: '30 ngày' }, { value: 'custom', label: 'Tùy chọn' }]} />
+      <label>Từ ngày <input type="date" value={from} min="1900-01-01" max={end} onChange={event => {
+        const value = event.target.value
+        if (value && value >= '1900-01-01' && value <= end) { setFrom(value); setPeriod('custom') }
+      }} /></label>
+      <label>Đến ngày <input type="date" value={end} min={from} max="9999-12-31" onChange={event => {
+        const value = event.target.value
+        if (value && value >= from && value <= '9999-12-31') { setEnd(value); setPeriod('custom') }
+      }} /></label>
       <span>{stats.start.toLocaleDateString('vi-VN')} – {new Date(`${end}T00:00:00`).toLocaleDateString('vi-VN')}</span>
     </div>
     {error ? <Alert type="error" showIcon title="Không thể tải thống kê" description={error} action={<Button onClick={() => setAttempt(value => value + 1)}>Thử lại</Button>} /> : <Spin spinning={loading}>
