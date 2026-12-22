@@ -2,10 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -244,55 +245,3 @@ jobs:
           if [[ -f "$RUNNER_TEMP/coffee-ci/.env" ]]; then
             RELEASE_TAG="$GITHUB_SHA" docker compose -p threet-coffee --env-file "$RUNNER_TEMP/coffee-ci/.env" -f compose.yml -f compose.prod.yml down --volumes --remove-orphans
           fi
-
-  deploy:
-    name: Deploy to coffee.tudv.tech
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
-    needs: integration
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: coffee-release
-          path: ${{ runner.temp }}/release-artifact
-      - name: Verify release integrity and current develop revision
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/release-artifact"
-          sha256sum -c coffee-release.tar.gz.sha256
-          test "$(tar -xOzf coffee-release.tar.gz RELEASE_TAG)" = "$GITHUB_SHA"
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
-          if [[ "$latest" != "$GITHUB_SHA" ]]; then
-            echo "Refusing to deploy an outdated develop revision. Current: $latest; release: $GITHUB_SHA" >&2
-            exit 1
-          fi
-      - name: Send release over SSH
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.COFFEE_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ vars.COFFEE_SSH_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          : "${SSH_PRIVATE_KEY:?Missing deployment SSH key}"
-          : "${SSH_KNOWN_HOSTS:?Missing deployment known_hosts}"
-          umask 077
-          ssh_dir="$(mktemp -d)"
-          trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tudong@coffee.tudv.tech \
-              < "$RUNNER_TEMP/release-artifact/coffee-release.tar.gz"
-      - name: Verify public HTTPS
-        run: |
-          set -euo pipefail
-          bash scripts/smoke-deployment.sh https://coffee.tudv.tech "$GITHUB_SHA"
-          redirect="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code} %{redirect_url}' http://coffee.tudv.tech/)"
-          [[ "$redirect" =~ ^30[1278]\ https://coffee\.tudv\.tech/ ]]
-          printf '### Deployment successful\n\n- Commit: %s\n- Website: https://coffee.tudv.tech/\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

@@ -174,7 +174,10 @@ npm run build
 
 ## Triển khai VPS (CI/CD)
 
-Website production: https://coffee.tudv.tech/. Workflow [CI](.github/workflows/ci.yml) chạy khi mở/cập nhật PR hoặc push vào `main`, `develop`. Chỉ bản phát hành từ `develop` mới được triển khai lên VPS.
+Website production: https://coffee.tudv.tech/. Hai workflow GitHub Actions được tách riêng:
+
+- [CI](.github/workflows/ci.yml) kiểm thử PR vào `main`, `develop` và các commit push lên `main`.
+- [CD](.github/workflows/cd.yml) chạy khi có push lên `develop`. CD gọi workflow CI theo cơ chế reusable workflow, sau đó triển khai chính artifact đã kiểm thử nếu tất cả job CI thành công. Mỗi lần push lên `develop` chỉ thực hiện một lượt build và integration trên GitHub Actions.
 
 Các bước CI/CD:
 
@@ -184,7 +187,7 @@ Các bước CI/CD:
 4. Lưu báo cáo kiểm thử, audit thư viện npm và quét lỗ hổng HIGH/CRITICAL của các image Docker bằng Trivy. Hai bước audit cung cấp báo cáo để review, không chặn deployment vì cảnh báo lỗ hổng hoặc lỗi tải dữ liệu audit.
 5. Sau khi integration thành công, kiểm tra checksum và commit mới nhất của `develop`, gửi chính gói release đã kiểm thử qua SSH, rồi kiểm tra lại HTTPS, chuyển hướng HTTP và commit đang phục vụ tại `/release.json`.
 
-Các artifact, báo cáo và trạng thái từng job có trong tab **Actions**. Gói release đã kiểm thử được lưu 14 ngày. Có thể chạy lại workflow trên `develop` từ Actions khi phiên bản workflow hỗ trợ `workflow_dispatch` đã có trên nhánh mặc định `main`. Job deploy sẽ từ chối triển khai lại commit cũ nếu `develop` đã có commit mới hơn.
+Các artifact, báo cáo và trạng thái từng job có trong tab **Actions**, dưới tên CI hoặc CD tương ứng. Gói release đã kiểm thử được lưu 14 ngày. Có thể chạy CD thủ công trên `develop` từ Actions khi file workflow CD đã có trên nhánh mặc định `main`. Job deploy sẽ từ chối triển khai lại commit cũ nếu `develop` đã có commit mới hơn.
 
 - VPS sử dụng Docker Compose với `compose.yml` và `compose.prod.yml`. Nginx trên VPS chuyển tiếp domain về `127.0.0.1:8183`; các database và API gateway nằm trong mạng Docker.
 - Khóa SSH triển khai được lưu trong GitHub secret `COFFEE_SSH_PRIVATE_KEY`, khóa công khai của máy chủ trong variable `COFFEE_SSH_KNOWN_HOSTS`. VPS nhận bản phát hành qua `scripts/receive-release.sh`.
