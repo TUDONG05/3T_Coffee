@@ -5,18 +5,58 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}
 
 jobs:
+  validate:
+    name: Validate workflow and deployment configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Lint GitHub Actions workflow
+        run: |
+          set -euo pipefail
+          archive=actionlint_1.7.11_linux_amd64.tar.gz
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v1.7.11/$archive"
+          echo "900919a84f2229bac68ca9cd4103ea297abc35e9689ebb842c6e34a3d1b01b0a  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      - name: Validate shell scripts and Compose
+        env:
+          RELEASE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for script in scripts/*.sh; do bash -n "$script"; done
+          shellcheck scripts/*.sh
+          bash scripts/test-deployment.sh
+          docker compose --env-file .env.example -f compose.yml config --quiet
+          docker compose --env-file .env.example -f compose.yml -f compose.prod.yml config --quiet
+      - name: Validate Nginx configuration
+        run: |
+          set -euo pipefail
+          docker run --rm --network none -v "$PWD/infra/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.28-alpine nginx -t
+          docker run --rm --network none -v "$PWD/infra/deploy/web.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.28-alpine nginx -t
+
   build-and-test:
     name: Build and test (Java 21)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: validate
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -29,7 +69,6 @@ jobs:
         run: ./mvnw -B -ntp verify
 
       - name: Package backend release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         run: |
           mkdir -p jars
           for service in identity catalog cart order payment chatbot; do
@@ -37,31 +76,37 @@ jobs:
           done
 
       - name: Upload backend release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         uses: actions/upload-artifact@v4
         with:
           name: backend-release
           path: jars/
           if-no-files-found: error
-          retention-days: 2
+          overwrite: true
+          retention-days: 3
 
-      - name: Upload test reports on failure
-        if: failure()
+      - name: Upload backend test reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
           path: '**/target/surefire-reports/**'
+          if-no-files-found: ignore
+          overwrite: true
           retention-days: 7
 
   frontend:
     name: Frontend build (Node 22)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: validate
     defaults:
       run:
         working-directory: frontend
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v5
@@ -80,24 +125,38 @@ jobs:
         run: npm run build
 
       - name: Upload frontend release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         uses: actions/upload-artifact@v4
         with:
           name: frontend-release
           path: frontend/dist/
           if-no-files-found: error
-          retention-days: 2
+          overwrite: true
+          retention-days: 3
 
-  deploy:
-    name: Deploy to coffee.tudv.tech
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+      - name: Audit frontend production dependencies
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npm audit --omit=dev --audit-level=high --json > "$RUNNER_TEMP/npm-audit.json"
+
+      - name: Upload frontend audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dependency-audit
+          path: ${{ runner.temp }}/npm-audit.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  integration:
+    name: Production Compose integration and smoke test
     needs: [build-and-test, frontend]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: backend-release
@@ -106,24 +165,130 @@ jobs:
         with:
           name: frontend-release
           path: web
+      - name: Assemble versioned release
+        run: bash scripts/package-release.sh "$PWD" "$GITHUB_SHA" "$RUNNER_TEMP/release-artifact"
+      - name: Deploy release on isolated runner
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/coffee-ci"
+          cp .env.example "$RUNNER_TEMP/coffee-ci/.env"
+          bash scripts/receive-release.sh "$RUNNER_TEMP/coffee-ci" < "$RUNNER_TEMP/release-artifact/coffee-release.tar.gz"
+          bash scripts/smoke-deployment.sh http://127.0.0.1:8183 "$GITHUB_SHA"
+      - name: Upload tested release
+        uses: actions/upload-artifact@v4
+        with:
+          name: coffee-release
+          path: ${{ runner.temp }}/release-artifact/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+      - name: Record tested images and stop runner containers
+        run: |
+          set -euo pipefail
+          docker ps --filter label=com.docker.compose.project=threet-coffee --format '{{.Image}}' | sort -u > "$RUNNER_TEMP/tested-images.txt"
+          test -s "$RUNNER_TEMP/tested-images.txt"
+          RELEASE_TAG="$GITHUB_SHA" docker compose -p threet-coffee --env-file "$RUNNER_TEMP/coffee-ci/.env" -f compose.yml -f compose.prod.yml stop
+      - name: Scan tested container images for vulnerabilities
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          archive=trivy_0.77.0_Linux-64bit.tar.gz
+          mkdir -p "$RUNNER_TEMP/image-audit"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/$archive"
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" trivy
+          failed=0
+          while IFS= read -r image; do
+            report="${image//[^a-zA-Z0-9_.-]/_}"
+            if ! "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --format json --exit-code 0 --timeout 5m --output "$RUNNER_TEMP/image-audit/$report.json" "$image"; then
+              failed=1
+            fi
+          done < "$RUNNER_TEMP/tested-images.txt"
+          exit "$failed"
+      - name: Upload container vulnerability reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-vulnerability-reports
+          path: ${{ runner.temp }}/image-audit/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+      - name: Collect logs on integration failure
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/integration-logs"
+          docker ps -a --filter label=com.docker.compose.project=threet-coffee > "$RUNNER_TEMP/integration-logs/containers.txt"
+          if [[ -f "$RUNNER_TEMP/coffee-ci/.env" ]]; then
+            RELEASE_TAG="$GITHUB_SHA" docker compose -p threet-coffee --env-file "$RUNNER_TEMP/coffee-ci/.env" -f compose.yml -f compose.prod.yml logs --no-color --tail 200 > "$RUNNER_TEMP/integration-logs/compose.log" 2>&1 || true
+          fi
+      - name: Upload integration logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: ${{ runner.temp }}/integration-logs/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+      - name: Remove isolated runner stack
+        if: always()
+        run: |
+          # These databases belong to the disposable CI runner, never the VPS.
+          if [[ -f "$RUNNER_TEMP/coffee-ci/.env" ]]; then
+            RELEASE_TAG="$GITHUB_SHA" docker compose -p threet-coffee --env-file "$RUNNER_TEMP/coffee-ci/.env" -f compose.yml -f compose.prod.yml down --volumes --remove-orphans
+          fi
+
+  deploy:
+    name: Deploy to coffee.tudv.tech
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: coffee-release
+          path: ${{ runner.temp }}/release-artifact
+      - name: Verify release integrity and current develop revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-artifact"
+          sha256sum -c coffee-release.tar.gz.sha256
+          test "$(tar -xOzf coffee-release.tar.gz RELEASE_TAG)" = "$GITHUB_SHA"
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "Refusing to deploy an outdated develop revision. Current: $latest; release: $GITHUB_SHA" >&2
+            exit 1
+          fi
       - name: Send release over SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.COFFEE_SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ vars.COFFEE_SSH_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
+          : "${SSH_PRIVATE_KEY:?Missing deployment SSH key}"
+          : "${SSH_KNOWN_HOSTS:?Missing deployment known_hosts}"
           umask 077
           ssh_dir="$(mktemp -d)"
           trap 'rm -rf "$ssh_dir"' EXIT
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          printf '%s\n' "$GITHUB_SHA" > RELEASE_TAG
-          tar -czf - RELEASE_TAG compose.yml compose.prod.yml infra jars web |
-            ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+          ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tudong@coffee.tudv.tech
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tudong@coffee.tudv.tech \
+              < "$RUNNER_TEMP/release-artifact/coffee-release.tar.gz"
       - name: Verify public HTTPS
         run: |
-          curl --fail --silent --show-error --max-time 30 https://coffee.tudv.tech/ > /dev/null
-          curl --fail --silent --show-error --max-time 30 https://coffee.tudv.tech/health |
-            python3 -c 'import json, sys; assert json.load(sys.stdin)["status"] == "UP"'
+          set -euo pipefail
+          bash scripts/smoke-deployment.sh https://coffee.tudv.tech "$GITHUB_SHA"
+          redirect="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code} %{redirect_url}' http://coffee.tudv.tech/)"
+          [[ "$redirect" =~ ^30[1278]\ https://coffee\.tudv\.tech/ ]]
+          printf '### Deployment successful\n\n- Commit: %s\n- Website: https://coffee.tudv.tech/\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
