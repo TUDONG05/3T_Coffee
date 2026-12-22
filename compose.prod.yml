@@ -4,7 +4,6 @@ x-production-app: &production-app
     dockerfile: infra/deploy/backend.Dockerfile
   environment:
     SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "30000"
-    SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT: "60000"
     SPRING_FLYWAY_CONNECT_RETRIES: "3"
   healthcheck:
     start_period: 300s
