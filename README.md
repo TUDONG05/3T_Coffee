@@ -172,6 +172,22 @@ npm run build
 
 ---
 
+## Triển khai VPS (CI/CD)
+
+Website production: https://coffee.tudv.tech/. GitHub Actions tự động kiểm thử, build backend/frontend và triển khai khi có push lên nhánh `develop`.
+
+- VPS sử dụng Docker Compose với `compose.yml` và `compose.prod.yml`. Nginx trên VPS chuyển tiếp domain về `127.0.0.1:8183`; các database và API gateway nằm trong mạng Docker.
+- Khóa SSH triển khai được lưu trong GitHub secret `COFFEE_SSH_PRIVATE_KEY`, khóa công khai của máy chủ trong variable `COFFEE_SSH_KNOWN_HOSTS`. VPS nhận bản phát hành qua `scripts/receive-release.sh`.
+- Cấu hình production và mật khẩu nằm trong `.env` trên VPS. Điền các biến SMTP, Google, Turnstile, Gemini và payOS theo nhu cầu; webhook payOS sử dụng `https://coffee.tudv.tech/api/payments/payos/webhook`.
+- Pipeline kiểm tra readiness của cả sáu service, frontend và các route nội bộ bị chặn. Nếu deployment lỗi, script thử khôi phục bản phát hành trước đó (volume database được giữ).
+
+Kiểm tra container đang chạy từ VPS:
+
+```bash
+docker ps --filter label=com.docker.compose.project=threet-coffee
+curl -f https://coffee.tudv.tech/health
+```
+
 ## Tài liệu bổ sung
 
 - [Kiến trúc hệ thống](docs/architecture.md)

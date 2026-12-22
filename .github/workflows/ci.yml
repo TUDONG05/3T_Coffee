@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -27,6 +27,23 @@ jobs:
 
       - name: Build and run tests
         run: ./mvnw -B -ntp verify
+
+      - name: Package backend release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: |
+          mkdir -p jars
+          for service in identity catalog cart order payment chatbot; do
+            cp "services/${service}-service/target/${service}-service-0.0.1-SNAPSHOT.jar" "jars/${service}-service.jar"
+          done
+
+      - name: Upload backend release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-release
+          path: jars/
+          if-no-files-found: error
+          retention-days: 2
 
       - name: Upload test reports on failure
         if: failure()
@@ -56,5 +73,57 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run frontend tests
+        run: npm test
+
       - name: Build (typecheck + Vite)
         run: npm run build
+
+      - name: Upload frontend release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-release
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 2
+
+  deploy:
+    name: Deploy to coffee.tudv.tech
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: [build-and-test, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-release
+          path: jars
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-release
+          path: web
+      - name: Send release over SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.COFFEE_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.COFFEE_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf '%s\n' "$GITHUB_SHA" > RELEASE_TAG
+          tar -czf - RELEASE_TAG compose.yml compose.prod.yml infra jars web |
+            ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tudong@coffee.tudv.tech
+      - name: Verify public HTTPS
+        run: |
+          curl --fail --silent --show-error --max-time 30 https://coffee.tudv.tech/ > /dev/null
+          curl --fail --silent --show-error --max-time 30 https://coffee.tudv.tech/health |
+            python3 -c 'import json, sys; assert json.load(sys.stdin)["status"] == "UP"'

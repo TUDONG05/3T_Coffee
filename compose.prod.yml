@@ -1,0 +1,65 @@
+x-production-app: &production-app
+  mem_limit: 512m
+  build:
+    dockerfile: infra/deploy/backend.Dockerfile
+
+x-production-mysql: &production-mysql
+  mem_limit: 384m
+  command:
+    - --innodb-buffer-pool-size=64M
+    - --performance-schema=OFF
+    - --max-connections=30
+    - --table-open-cache=256
+
+services:
+  api-gateway:
+    ports: !reset []
+  frontend:
+    image: threet-coffee-frontend:${RELEASE_TAG:?Set RELEASE_TAG}
+    build:
+      context: .
+      dockerfile: infra/deploy/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:8183:80"
+    networks: [app-net]
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+  identity-service:
+    <<: *production-app
+    image: threet-coffee-identity-service:${RELEASE_TAG}
+  catalog-service:
+    <<: *production-app
+    image: threet-coffee-catalog-service:${RELEASE_TAG}
+  cart-service:
+    <<: *production-app
+    image: threet-coffee-cart-service:${RELEASE_TAG}
+  order-service:
+    <<: *production-app
+    image: threet-coffee-order-service:${RELEASE_TAG}
+  payment-service:
+    <<: *production-app
+    image: threet-coffee-payment-service:${RELEASE_TAG}
+  chatbot-service:
+    <<: *production-app
+    image: threet-coffee-chatbot-service:${RELEASE_TAG}
+  identity-db:
+    <<: *production-mysql
+  catalog-db:
+    <<: *production-mysql
+  cart-db:
+    <<: *production-mysql
+  order-db:
+    <<: *production-mysql
+  payment-db:
+    <<: *production-mysql
+  chatbot-db:
+    <<: *production-mysql
+  qdrant:
+    mem_limit: 512m
