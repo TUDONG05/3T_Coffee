@@ -239,10 +239,10 @@ export default function CheckoutModal({
           name="customerPhone"
           rules={[
             { required: true, message: 'Vui lòng nhập số điện thoại' },
-            { pattern: /^[0-9+() -]{9,15}$/, message: 'Số điện thoại không hợp lệ' },
+            { pattern: /^[0-9]{9,15}$/, message: 'Số điện thoại phải gồm 9-15 chữ số' },
           ]}
         >
-          <Input prefix={<PhoneOutlined style={{ color: '#aaa' }} />} placeholder="Ví dụ: 0987654321" />
+          <Input inputMode="numeric" maxLength={15} prefix={<PhoneOutlined style={{ color: '#aaa' }} />} placeholder="Ví dụ: 0987654321" />
         </Form.Item>
 
         <Form.Item

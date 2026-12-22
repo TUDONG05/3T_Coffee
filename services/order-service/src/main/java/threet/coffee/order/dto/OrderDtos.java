@@ -48,7 +48,7 @@ public final class OrderDtos {
             String customerName,
 
             @NotBlank(message = "Số điện thoại không được để trống")
-            @Size(max = 20)
+            @Pattern(regexp = "[0-9]{9,15}", message = "Số điện thoại phải gồm 9-15 chữ số")
             String customerPhone,
 
             @NotBlank(message = "Địa chỉ nhận hàng không được để trống")
