@@ -196,6 +196,51 @@ class AuthFlowTest {
     }
 
     @Test
+    void adminCanChangeRolesAndInvalidatePreviousSessions() throws Exception {
+        User admin = new User();
+        admin.setEmail("admin@3tcoffee.local");
+        admin.setPasswordHash(encoder.encode("Admin0Pass"));
+        admin.setFullName("Site Admin");
+        admin.setRole(UserRole.ADMIN);
+        admin = users.save(admin);
+        String adminToken = adminLoginToken();
+
+        ApiResult registered = registerVerified(json("role@example.com", "Passw0rd1", "Role User", null), null);
+        long id = registered.body().get("user").get("id").asLong();
+        String path = "/api/users/" + id + "/role";
+        String customerToken = registered.body().get("accessToken").asText();
+        String oldRefresh = registered.body().get("refreshToken").asText();
+
+        assertThat(put(path, "{\"role\":\"ADMIN\"}", null).status()).isEqualTo(401);
+        assertThat(put(path, "{\"role\":\"ADMIN\"}", customerToken).status()).isEqualTo(403);
+        assertThat(put(path, "{\"role\":\"OWNER\"}", adminToken).status()).isEqualTo(400);
+        assertThat(put(path, "{}", adminToken).status()).isEqualTo(400);
+        assertThat(put("/api/users/" + admin.getId() + "/role", "{\"role\":\"CUSTOMER\"}", adminToken).status()).isEqualTo(400);
+        assertThat(put("/api/users/999999/role", "{\"role\":\"ADMIN\"}", adminToken).status()).isEqualTo(404);
+        assertThat(get("/api/users/me/session", customerToken).status()).isEqualTo(204);
+
+        ApiResult promoted = put(path, "{\"role\":\"ADMIN\"}", adminToken);
+        assertThat(promoted.status()).isEqualTo(200);
+        assertThat(promoted.body().get("role").asText()).isEqualTo("ADMIN");
+        assertThat(get("/api/users/me/session", customerToken).status()).isEqualTo(401);
+        assertThat(post("/api/auth/refresh", "{\"refreshToken\":\"" + oldRefresh + "\"}", null).status()).isEqualTo(401);
+
+        ApiResult login = post("/api/auth/login", "{\"email\":\"role@example.com\",\"password\":\"Passw0rd1\"}", null);
+        assertThat(login.status()).isEqualTo(200);
+        assertThat(login.body().get("user").get("roles").get(0).asText()).isEqualTo("ADMIN");
+        String promotedToken = login.body().get("accessToken").asText();
+        assertThat(get("/api/users", promotedToken).status()).isEqualTo(200);
+        assertThat(put(path, "{\"role\":\"ADMIN\"}", adminToken).status()).isEqualTo(200);
+        assertThat(get("/api/users/me/session", promotedToken).status()).isEqualTo(204);
+
+        assertThat(put(path, "{\"role\":\"CUSTOMER\"}", adminToken).body().get("role").asText()).isEqualTo("CUSTOMER");
+        assertThat(get("/api/users/me/session", promotedToken).status()).isEqualTo(401);
+        assertThat(put(path, "{\"role\":\"ADMIN\"}", promotedToken).status()).isEqualTo(401);
+        assertThat(put(path, "{\"role\":\"ADMIN\"}", adminToken).status()).isEqualTo(200);
+        assertThat(get("/api/users/me/session", promotedToken).status()).isEqualTo(401);
+    }
+
+    @Test
     void deliveryAddressIsSavedUpdatedRefreshedAndPreservedWhenBlank() throws Exception {
         ApiResult registered = registerVerified( """
                 {"email":"address@example.com","password":"Passw0rd1","fullName":"Address User",

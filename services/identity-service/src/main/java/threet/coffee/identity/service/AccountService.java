@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,9 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 import threet.coffee.identity.dto.AuthDtos.UserInfo;
 import threet.coffee.identity.dto.UserDtos.AccountSummary;
 import threet.coffee.identity.dto.UserDtos.PageResponse;
+import threet.coffee.identity.dto.UserDtos.RoleUpdateRequest;
 import threet.coffee.identity.dto.UserDtos.StatusUpdateRequest;
 import threet.coffee.identity.dto.UserDtos.UpdateProfileRequest;
 import threet.coffee.identity.entity.User;
+import threet.coffee.identity.entity.UserRole;
 import threet.coffee.identity.entity.UserStatus;
 import threet.coffee.identity.exception.SelfLockException;
 import threet.coffee.identity.exception.UserNotFoundException;
@@ -83,17 +86,45 @@ public class AccountService {
 
     @Transactional
     public AccountSummary updateStatus(long id, StatusUpdateRequest request) {
-        User user = users.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+        User user = lockAccountForAdminUpdate(id);
         UserStatus status = UserStatus.valueOf(request.status().toUpperCase());
         if (user.getId().equals(currentUserId()) && status == UserStatus.LOCKED) {
             throw new SelfLockException();
         }
+        if (user.getStatus() == status) return toSummary(user);
         user.setStatus(status);
-        users.save(user);
         if (status == UserStatus.LOCKED) {
+            user.invalidateAccess();
             tokenService.revokeAllForUser(user.getId());
         }
+        users.save(user);
         return toSummary(user);
+    }
+
+    @Transactional
+    public AccountSummary updateRole(long id, RoleUpdateRequest request) {
+        User user = lockAccountForAdminUpdate(id);
+        UserRole role = UserRole.valueOf(request.role());
+        if (user.getRole() == role) return toSummary(user);
+        if (user.getId().equals(currentUserId())) {
+            throw new IllegalArgumentException("Cannot change your own role");
+        }
+        user.setRole(role);
+        user.invalidateAccess();
+        users.save(user);
+        tokenService.revokeAllForUser(user.getId());
+        return toSummary(user);
+    }
+
+    private User lockAccountForAdminUpdate(long id) {
+        Long adminId = currentUserId();
+        // Lock both accounts in ID order so simultaneous changes cannot remove both administrators.
+        List<User> accounts = users.findAccountsForUpdate(List.of(adminId, id));
+        boolean activeAdmin = accounts.stream().anyMatch(user -> user.getId().equals(adminId)
+                && user.getRole() == UserRole.ADMIN && user.getStatus() == UserStatus.ACTIVE);
+        if (!activeAdmin) throw new AccessDeniedException("Administrator access required");
+        return accounts.stream().filter(user -> user.getId().equals(id)).findFirst()
+                .orElseThrow(() -> new UserNotFoundException(id));
     }
 
     private User requireCurrentUser() {

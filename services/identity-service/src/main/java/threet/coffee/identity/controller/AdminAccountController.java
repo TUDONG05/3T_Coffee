@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import threet.coffee.identity.dto.UserDtos.AccountSummary;
 import threet.coffee.identity.dto.UserDtos.PageResponse;
+import threet.coffee.identity.dto.UserDtos.RoleUpdateRequest;
 import threet.coffee.identity.dto.UserDtos.StatusUpdateRequest;
 import threet.coffee.identity.service.AccountService;
 
@@ -33,5 +34,10 @@ public class AdminAccountController {
     @PutMapping("/{id}/status")
     public AccountSummary updateStatus(@PathVariable long id, @Valid @RequestBody StatusUpdateRequest request) {
         return accountService.updateStatus(id, request);
+    }
+
+    @PutMapping("/{id}/role")
+    public AccountSummary updateRole(@PathVariable long id, @Valid @RequestBody RoleUpdateRequest request) {
+        return accountService.updateRole(id, request);
     }
 }

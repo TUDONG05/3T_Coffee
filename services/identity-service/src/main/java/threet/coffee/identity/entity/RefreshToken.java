@@ -27,6 +27,9 @@ public class RefreshToken {
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 
+    @Column(name = "access_version", nullable = false)
+    private long accessVersion;
+
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
@@ -46,6 +49,7 @@ public class RefreshToken {
 
     public void setUser(User user) {
         this.user = user;
+        this.accessVersion = user.getAccessVersion();
     }
 
     public String getTokenHash() {
@@ -73,6 +77,7 @@ public class RefreshToken {
     }
 
     public boolean isUsable() {
-        return revokedAt == null && expiresAt.isAfter(LocalDateTime.now(ZoneOffset.UTC));
+        return revokedAt == null && expiresAt.isAfter(LocalDateTime.now(ZoneOffset.UTC))
+                && accessVersion == user.getAccessVersion();
     }
 }
