@@ -170,8 +170,12 @@ jobs:
       - name: Deploy release on isolated runner
         run: |
           set -euo pipefail
+          umask 077
           mkdir -p "$RUNNER_TEMP/coffee-ci"
-          cp .env.example "$RUNNER_TEMP/coffee-ci/.env"
+          internal_secret="$(openssl rand -hex 32)"
+          printf '::add-mask::%s\n' "$internal_secret"
+          sed "s/^INTERNAL_WEBHOOK_SECRET=.*/INTERNAL_WEBHOOK_SECRET=$internal_secret/" .env.example > "$RUNNER_TEMP/coffee-ci/.env"
+          grep -Fxq "INTERNAL_WEBHOOK_SECRET=$internal_secret" "$RUNNER_TEMP/coffee-ci/.env"
           bash scripts/receive-release.sh "$RUNNER_TEMP/coffee-ci" < "$RUNNER_TEMP/release-artifact/coffee-release.tar.gz"
           bash scripts/smoke-deployment.sh http://127.0.0.1:8183 "$GITHUB_SHA"
       - name: Upload tested release

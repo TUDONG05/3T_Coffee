@@ -180,7 +180,7 @@ Các bước CI/CD:
 
 1. Kiểm tra cú pháp workflow, các script triển khai, Docker Compose và cấu hình Nginx. Test luồng đóng gói, deployment lỗi và rollback bằng môi trường mô phỏng.
 2. Chạy kiểm thử sáu backend Java 21, test frontend Node 22 và build các artifact JAR/Vite.
-3. Tạo gói release có commit SHA, checksum SHA-256 và file `release.json` trong frontend. Khởi chạy toàn bộ stack production trên GitHub-hosted runner với `.env.example`, kiểm tra HTML, JavaScript, readiness của sáu service và các endpoint bảo mật. Các container và volume trên runner được dọn sau khi chạy.
+3. Tạo gói release có commit SHA, checksum SHA-256 và file `release.json` trong frontend. Khởi chạy toàn bộ stack production trên GitHub-hosted runner với `.env.example` và secret webhook nội bộ ngẫu nhiên dành riêng cho lần chạy CI, kiểm tra HTML, JavaScript, readiness của sáu service và các endpoint bảo mật. Các container và volume trên runner được dọn sau khi chạy.
 4. Lưu báo cáo kiểm thử, audit thư viện npm và quét lỗ hổng HIGH/CRITICAL của các image Docker bằng Trivy. Hai bước audit cung cấp báo cáo để review, không chặn deployment vì cảnh báo lỗ hổng hoặc lỗi tải dữ liệu audit.
 5. Sau khi integration thành công, kiểm tra checksum và commit mới nhất của `develop`, gửi chính gói release đã kiểm thử qua SSH, rồi kiểm tra lại HTTPS, chuyển hướng HTTP và commit đang phục vụ tại `/release.json`.
 
