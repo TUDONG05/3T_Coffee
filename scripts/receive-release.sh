@@ -39,6 +39,15 @@ smoke() {
     done
 }
 
+start_release() {
+    local directory="$1"
+    # Limit concurrent JVM cold starts on the VPS.
+    compose "$directory" up -d --no-build --wait --wait-timeout 600 identity-service catalog-service &&
+        compose "$directory" up -d --no-build --wait --wait-timeout 600 cart-service order-service &&
+        compose "$directory" up -d --no-build --wait --wait-timeout 600 payment-service chatbot-service &&
+        compose "$directory" up -d --no-build --wait --wait-timeout 600
+}
+
 compose "$release" config --quiet
 compose "$release" --parallel 2 build
 
@@ -47,7 +56,7 @@ trap - EXIT
 previous="$(readlink -f "$state/current" || true)"
 obsolete="$(readlink -f "$state/previous" || true)"
 
-if compose "$release" up -d --no-build --wait --wait-timeout 600 && smoke; then
+if start_release "$release" && smoke; then
     ln -sfn "$release" "$state/current"
     if [[ -n "$previous" && -d "$previous" && "$previous" != "$release" ]]; then
         ln -sfn "$previous" "$state/previous"
@@ -67,7 +76,7 @@ else
     compose "$release" ps
     if [[ -n "$previous" && -f "$previous/RELEASE_TAG" ]]; then
         echo "Restoring previous release."
-        compose "$previous" up -d --no-build --wait --wait-timeout 600
+        start_release "$previous"
         smoke
     fi
     exit 1
