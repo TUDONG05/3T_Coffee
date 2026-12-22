@@ -34,6 +34,12 @@ public final class UserDtos {
     public record StatusUpdateRequest(@jakarta.validation.constraints.NotBlank String status) {
     }
 
+    public record RoleUpdateRequest(
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Pattern(regexp = "ADMIN|CUSTOMER", message = "Role must be ADMIN or CUSTOMER")
+            String role) {
+    }
+
     public record AccountSummary(long id, String email, String fullName, String phone, String deliveryAddress,
                                  String status, String role,
                                  java.time.LocalDateTime createdAt) {

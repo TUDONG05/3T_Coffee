@@ -58,6 +58,7 @@ function errorMessage(status: number, detail: string, path: string) {
   if (status >= 500) return 'Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau ít phút.'
   if (status === 404) return 'Không tìm thấy thông tin yêu cầu. Vui lòng tải lại trang.'
   if (/Cannot lock your own account/.test(detail)) return 'Bạn không thể khóa tài khoản của chính mình.'
+  if (/Cannot change your own role/.test(detail)) return 'Bạn không thể thay đổi quyền của chính mình.'
   if (/Password must/.test(detail)) return 'Mật khẩu cần 8–64 ký tự, có ít nhất một chữ cái và một chữ số.'
   if (/Delivery address must not exceed/.test(detail)) return 'Địa chỉ nhận hàng không được vượt quá 500 ký tự.'
   if (path === '/users/me') {

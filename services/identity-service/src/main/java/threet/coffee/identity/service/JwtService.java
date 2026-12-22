@@ -34,6 +34,7 @@ public class JwtService {
                 .id(java.util.UUID.randomUUID().toString())
                 .subject(String.valueOf(user.getId()))
                 .claim(ROLES_CLAIM, List.of(user.getRole().name()))
+                .claim("accessVersion", user.getAccessVersion())
                 .claim("email", user.getEmail())
                 .claim("name", user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail())
                 .issuedAt(Date.from(now))

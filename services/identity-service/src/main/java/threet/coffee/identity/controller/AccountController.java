@@ -28,6 +28,12 @@ public class AccountController {
         return accountService.currentUser();
     }
 
+    @GetMapping("/session")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void validateSession() {
+        // JwtAuthFilter validates the current account and access version.
+    }
+
     @PutMapping
     public UserInfo updateProfile(@Valid @RequestBody UpdateProfileRequest request) {
         return accountService.updateProfile(request);

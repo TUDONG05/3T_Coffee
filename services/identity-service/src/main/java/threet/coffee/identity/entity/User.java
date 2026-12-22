@@ -10,9 +10,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class User {
 
@@ -48,6 +50,9 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role = UserRole.CUSTOMER;
+
+    @Column(name = "access_version", nullable = false)
+    private long accessVersion;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -115,6 +120,14 @@ public class User {
 
     public void setRole(UserRole role) {
         this.role = role;
+    }
+
+    public long getAccessVersion() {
+        return accessVersion;
+    }
+
+    public void invalidateAccess() {
+        accessVersion++;
     }
 
     public LocalDateTime getCreatedAt() {

@@ -22,7 +22,7 @@ export interface Account {
   phone: string | null
   deliveryAddress: string | null
   status: 'ACTIVE' | 'LOCKED'
-  role: string
+  role: 'ADMIN' | 'CUSTOMER'
   createdAt: string
 }
 

@@ -1,7 +1,7 @@
 import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Avatar, Button, Empty, Input, Modal, Table, Tag } from 'antd'
+import { Avatar, Button, Empty, Input, Modal, Space, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
@@ -9,6 +9,10 @@ import { useAuth } from '../context/AuthContext'
 import type { Account, AccountPage } from '../types'
 
 const pageSize = 10
+const roleLabels: Record<Account['role'], string> = { ADMIN: 'Quản trị viên', CUSTOMER: 'Khách hàng' }
+
+type AccountAction = { account: Account; kind: 'status'; status: Account['status'] }
+  | { account: Account; kind: 'role'; role: Account['role'] }
 
 export default function CustomersPage() {
   const { api, session } = useAuth()
@@ -20,7 +24,7 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [selected, setSelected] = useState<Account | null>(null)
+  const [selected, setSelected] = useState<AccountAction | null>(null)
   const [saving, setSaving] = useState(false)
   const [modalError, setModalError] = useState('')
 
@@ -45,13 +49,23 @@ export default function CustomersPage() {
     setPage(0); setQuery(search.trim()); setVersion((value) => value + 1)
   }
 
-  async function changeStatus() {
+  function selectAction(action: AccountAction) {
+    setModalError('')
+    setSelected(action)
+  }
+
+  async function saveAction() {
     if (!selected || saving) return
     setSaving(true); setModalError(''); setSuccess('')
-    const status = selected.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
     try {
-      await api.request(`/users/${selected.id}/status`, { method: 'PUT', body: { status } })
-      setSuccess(`Đã ${status === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${selected.email}.`)
+      const { account } = selected
+      if (selected.kind === 'role') {
+        await api.request(`/users/${account.id}/role`, { method: 'PUT', body: { role: selected.role } })
+        setSuccess(`Đã gán quyền ${roleLabels[selected.role]} cho ${account.email}.`)
+      } else {
+        await api.request(`/users/${account.id}/status`, { method: 'PUT', body: { status: selected.status } })
+        setSuccess(`Đã ${selected.status === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${account.email}.`)
+      }
       setSelected(null)
       setVersion((value) => value + 1)
     } catch (failure) { setModalError(getError(failure)) }
@@ -62,10 +76,16 @@ export default function CustomersPage() {
     { title: 'Khách hàng', key: 'customer', width: '26%', render: (_, account) => <div className="table-user"><Avatar>{account.fullName?.trim().charAt(0).toUpperCase() || 'K'}</Avatar><div><strong>{account.fullName || 'Chưa cập nhật'}{account.id === session?.user.id && <Tag>Bạn</Tag>}</strong><span>{account.email}</span></div></div> },
     { title: 'Số điện thoại', dataIndex: 'phone', width: '13%', render: (value: string | null) => value || <span className="muted">Chưa cập nhật</span> },
     { title: 'Địa chỉ nhận hàng', dataIndex: 'deliveryAddress', width: '17%', className: 'address-cell', render: (value: string | null) => value || <span className="muted">Chưa cập nhật</span> },
-    { title: 'Vai trò', dataIndex: 'role', width: '12%', render: (value: string) => <Tag color={value === 'ADMIN' ? 'gold' : 'default'}>{value === 'ADMIN' ? 'Quản trị viên' : 'Khách hàng'}</Tag> },
+    { title: 'Vai trò', dataIndex: 'role', width: '12%', render: (value: Account['role']) => <Tag color={value === 'ADMIN' ? 'gold' : 'default'}>{roleLabels[value]}</Tag> },
     { title: 'Trạng thái', dataIndex: 'status', width: '11%', render: (value: Account['status']) => <Tag color={value === 'ACTIVE' ? 'success' : 'error'}>{value === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</Tag> },
     { title: 'Ngày tạo', dataIndex: 'createdAt', width: '11%', render: (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value.endsWith('Z') ? value : `${value}Z`)) },
-    { title: 'Thao tác', key: 'actions', width: '10%', render: (_, account) => <Button size="small" danger={account.status === 'ACTIVE'} disabled={account.id === session?.user.id} title={account.id === session?.user.id ? 'Không thể khóa tài khoản của chính bạn' : undefined} onClick={() => { setModalError(''); setSelected(account) }}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</Button> },
+    { title: 'Thao tác', key: 'actions', width: '10%', render: (_, account) => {
+      const self = account.id === session?.user.id
+      return <Space orientation="vertical" size={6} style={{ maxWidth: '100%' }}>
+        <Button size="small" disabled={self} title={self ? 'Không thể đổi quyền của chính bạn' : undefined} onClick={() => selectAction({ account, kind: 'role', role: account.role === 'ADMIN' ? 'CUSTOMER' : 'ADMIN' })}>Gán quyền</Button>
+        <Button size="small" danger={account.status === 'ACTIVE'} disabled={self} title={self ? 'Không thể khóa tài khoản của chính bạn' : undefined} onClick={() => selectAction({ account, kind: 'status', status: account.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' })}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</Button>
+      </Space>
+    } },
   ]
 
   return <>
@@ -91,19 +111,27 @@ export default function CustomersPage() {
     </section>
     <Modal
       open={selected !== null}
-      title={selected?.status === 'ACTIVE' ? 'Khóa tài khoản này?' : 'Mở khóa tài khoản này?'}
+      title={selected?.kind === 'role' ? 'Gán quyền tài khoản' : selected?.status === 'LOCKED' ? 'Khóa tài khoản này?' : 'Mở khóa tài khoản này?'}
       onCancel={() => { if (!saving) setSelected(null) }}
-      onOk={() => void changeStatus()}
+      onOk={() => void saveAction()}
       confirmLoading={saving}
       closable={!saving}
       keyboard={!saving}
       mask={{ closable: !saving }}
       cancelText="Hủy"
       cancelButtonProps={{ disabled: saving }}
-      okText={selected?.status === 'ACTIVE' ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
-      okButtonProps={{ danger: selected?.status === 'ACTIVE', disabled: saving }}
+      okText={selected?.kind === 'role' ? 'Xác nhận gán quyền' : selected?.status === 'LOCKED' ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
+      okButtonProps={{ danger: selected?.kind === 'status' && selected.status === 'LOCKED', disabled: saving }}
     >
-      {selected && <><p>{selected.status === 'ACTIVE' ? 'Tài khoản sẽ không thể đăng nhập và các phiên gia hạn sẽ bị thu hồi.' : 'Tài khoản sẽ có thể đăng nhập trở lại.'}</p><div className="dialog-account"><strong>{selected.fullName}</strong><span>{selected.email}</span></div>{modalError && <Notice>{modalError}</Notice>}</>}
+      {selected && <>
+        <div className="dialog-account"><strong>{selected.account.fullName}</strong><span>{selected.account.email}</span></div>
+        {selected.kind === 'role' ? <>
+          <p>Quyền hiện tại: <Tag>{roleLabels[selected.account.role]}</Tag></p>
+          <p>Quyền mới: <Tag color={selected.role === 'ADMIN' ? 'gold' : 'default'}>{roleLabels[selected.role]}</Tag></p>
+          <p>{selected.role === 'ADMIN' ? 'Tài khoản sẽ có quyền quản trị toàn bộ hệ thống.' : 'Tài khoản sẽ mất quyền quản trị.'} Người dùng cần đăng nhập lại để áp dụng quyền mới.</p>
+        </> : <p>{selected.status === 'LOCKED' ? 'Tài khoản sẽ không thể đăng nhập và các phiên gia hạn sẽ bị thu hồi.' : 'Tài khoản sẽ có thể đăng nhập trở lại.'}</p>}
+        {modalError && <Notice>{modalError}</Notice>}
+      </>}
     </Modal>
   </>
 }
