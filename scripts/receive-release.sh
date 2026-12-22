@@ -26,15 +26,22 @@ compose() {
 }
 
 smoke() {
+    local directory="$1"
     local base=http://127.0.0.1:8183
-    curl --fail --silent --show-error --max-time 15 "$base/" | grep -i '<html' >/dev/null
+    # Releases created by the pipeline carry the shared smoke check and commit marker.
+    # Keep the original check for older rollback releases.
+    if [[ -f "$directory/scripts/smoke-deployment.sh" ]]; then
+        bash "$directory/scripts/smoke-deployment.sh" "$base" "$(cat "$directory/RELEASE_TAG")"
+        return
+    fi
+    curl --fail --silent --show-error --max-time 15 "$base/" | grep -i '<html' >/dev/null || return 1
     for path in health health/services/{identity,catalog,cart,order,payment,chatbot}; do
         curl --fail --silent --show-error --max-time 15 "$base/$path" |
-            python3 -c 'import json, sys; assert json.load(sys.stdin)["status"] == "UP"'
+            python3 -c 'import json, sys; assert json.load(sys.stdin)["status"] == "UP"' || return 1
         echo "PASS /$path"
     done
     for path in api/payments/internal/reserved api/orders/webhook/reserved; do
-        [[ "$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$base/$path")" == 403 ]]
+        [[ "$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$base/$path")" == 403 ]] || return 1
         echo "PASS /$path (403)"
     done
 }
@@ -56,7 +63,7 @@ trap - EXIT
 previous="$(readlink -f "$state/current" || true)"
 obsolete="$(readlink -f "$state/previous" || true)"
 
-if start_release "$release" && smoke; then
+if start_release "$release" && smoke "$release"; then
     ln -sfn "$release" "$state/current"
     if [[ -n "$previous" && -d "$previous" && "$previous" != "$release" ]]; then
         ln -sfn "$previous" "$state/previous"
@@ -73,11 +80,14 @@ if start_release "$release" && smoke; then
     fi
     echo "Deployed $tag successfully."
 else
-    compose "$release" ps
+    compose "$release" ps || true
     if [[ -n "$previous" && -f "$previous/RELEASE_TAG" ]]; then
         echo "Restoring previous release."
-        start_release "$previous"
-        smoke
+        if start_release "$previous" && smoke "$previous"; then
+            echo "Restored previous release $(cat "$previous/RELEASE_TAG")."
+        else
+            echo "Rollback failed; retaining both release directories for recovery." >&2
+        fi
     fi
     exit 1
 fi

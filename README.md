@@ -174,18 +174,29 @@ npm run build
 
 ## Triển khai VPS (CI/CD)
 
-Website production: https://coffee.tudv.tech/. GitHub Actions tự động kiểm thử, build backend/frontend và triển khai khi có push lên nhánh `develop`.
+Website production: https://coffee.tudv.tech/. Workflow [CI](.github/workflows/ci.yml) chạy khi mở/cập nhật PR hoặc push vào `main`, `develop`. Chỉ bản phát hành từ `develop` mới được triển khai lên VPS.
+
+Các bước CI/CD:
+
+1. Kiểm tra cú pháp workflow, các script triển khai, Docker Compose và cấu hình Nginx. Test luồng đóng gói, deployment lỗi và rollback bằng môi trường mô phỏng.
+2. Chạy kiểm thử sáu backend Java 21, test frontend Node 22 và build các artifact JAR/Vite.
+3. Tạo gói release có commit SHA, checksum SHA-256 và file `release.json` trong frontend. Khởi chạy toàn bộ stack production trên GitHub-hosted runner với `.env.example` và secret webhook nội bộ ngẫu nhiên dành riêng cho lần chạy CI, kiểm tra HTML, JavaScript, readiness của sáu service và các endpoint bảo mật. Các container và volume trên runner được dọn sau khi chạy.
+4. Lưu báo cáo kiểm thử, audit thư viện npm và quét lỗ hổng HIGH/CRITICAL của các image Docker bằng Trivy. Hai bước audit cung cấp báo cáo để review, không chặn deployment vì cảnh báo lỗ hổng hoặc lỗi tải dữ liệu audit.
+5. Sau khi integration thành công, kiểm tra checksum và commit mới nhất của `develop`, gửi chính gói release đã kiểm thử qua SSH, rồi kiểm tra lại HTTPS, chuyển hướng HTTP và commit đang phục vụ tại `/release.json`.
+
+Các artifact, báo cáo và trạng thái từng job có trong tab **Actions**. Gói release đã kiểm thử được lưu 14 ngày. Có thể chạy lại workflow trên `develop` từ Actions khi phiên bản workflow hỗ trợ `workflow_dispatch` đã có trên nhánh mặc định `main`. Job deploy sẽ từ chối triển khai lại commit cũ nếu `develop` đã có commit mới hơn.
 
 - VPS sử dụng Docker Compose với `compose.yml` và `compose.prod.yml`. Nginx trên VPS chuyển tiếp domain về `127.0.0.1:8183`; các database và API gateway nằm trong mạng Docker.
 - Khóa SSH triển khai được lưu trong GitHub secret `COFFEE_SSH_PRIVATE_KEY`, khóa công khai của máy chủ trong variable `COFFEE_SSH_KNOWN_HOSTS`. VPS nhận bản phát hành qua `scripts/receive-release.sh`.
 - Cấu hình production và mật khẩu nằm trong `.env` trên VPS. Điền các biến SMTP, Google, Turnstile, Gemini và payOS theo nhu cầu; webhook payOS sử dụng `https://coffee.tudv.tech/api/payments/payos/webhook`.
-- Pipeline kiểm tra readiness của cả sáu service, frontend và các route nội bộ bị chặn. Nếu deployment lỗi, script thử khôi phục bản phát hành trước đó (volume database được giữ).
+- VPS kiểm tra readiness, commit và các route public/nội bộ bằng `scripts/smoke-deployment.sh` trong gói release. Nếu bước khởi động hoặc smoke tại VPS lỗi, `scripts/receive-release.sh` thử khôi phục bản phát hành trước đó, giữ nguyên volume database. Bản release cũ chưa có script smoke chung vẫn được hỗ trợ khi rollback. Kiểm tra HTTPS từ GitHub Actions sẽ báo job lỗi nếu truy cập public hoặc commit đang phục vụ không đúng.
+- Đồng bộ `scripts/receive-release.sh` trên VPS với bản đã merge vào `develop` để receiver sử dụng cùng các kiểm tra như job integration. SSH vẫn dùng khóa và `known_hosts` đã thiết lập.
 
 Kiểm tra container đang chạy từ VPS:
 
 ```bash
 docker ps --filter label=com.docker.compose.project=threet-coffee
-curl -f https://coffee.tudv.tech/health
+bash scripts/smoke-deployment.sh https://coffee.tudv.tech
 ```
 
 ## Tài liệu bổ sung
