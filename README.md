@@ -209,3 +209,15 @@ bash scripts/smoke-deployment.sh https://coffee.tudv.tech
 - [Cấu hình Gmail SMTP & OTP đăng ký](docs/registration-otp.md)
 - [Đăng nhập Google](docs/google-sign-in.md) & [Cloudflare Turnstile](docs/turnstile.md)
 - [Chatbot AI tư vấn](docs/user-ai-chatbot.md) & [Cấu hình RAG / Qdrant](docs/rag-knowledge.md)
+
+## Gi?m s?t v?i Prometheus v? Grafana
+
+Stack gi?m s?t l? t?y ch?n, ch?y c?ng Docker Compose. Th?m `GRAFANA_ADMIN_PASSWORD=<m?t-kh?u-m?nh>` v?o `.env` (c? th? ??t `GRAFANA_ADMIN_USER`, m?c ??nh `admin`). Sau ?? ch?y:
+
+```powershell
+docker compose -f compose.yml -f compose.monitoring.yml up -d --build
+```
+
+Truy c?p Grafana t?i http://localhost:3000 v? m? dashboard **3T Coffee - Services**; Prometheus t?i http://localhost:9090/targets hi?n th? tr?ng th?i thu th?p c?a s?u d?ch v?. Dashboard th? hi?n tr?ng th?i, l?u l??ng, l?i HTTP 5xx, ?? tr? trung b?nh, b? nh? heap v? CPU JVM. D? li?u Prometheus ???c gi? 15 ng?y; d? li?u Grafana v? Prometheus l?u trong Docker volumes. C? th? ??i c?ng b?ng `GRAFANA_PORT` v? `PROMETHEUS_PORT`. ?? d?ng stack: `docker compose -f compose.yml -f compose.monitoring.yml down` (kh?ng th?m `-v` n?u mu?n gi? d? li?u).
+
+C?c endpoint metrics kh?ng y?u c?u ??ng nh?p v? ch? d?nh cho m?ng n?i b? Docker; kh?ng c?ng khai c?ng d?ch v? hay route `/actuator/prometheus` qua gateway. Giao di?n gi?m s?t ch? bind `127.0.0.1`; mu?n truy c?p t? xa c?n tunnel b?o m?t ho?c c? ch? ki?m so?t truy c?p ph? h?p. M?t kh?u qu?n tr? Grafana ch? ???c kh?i t?o khi volume Grafana m?i ???c t?o; thay bi?n m?i tr??ng sau ?? kh?ng ??i m?t kh?u ?? l?u.

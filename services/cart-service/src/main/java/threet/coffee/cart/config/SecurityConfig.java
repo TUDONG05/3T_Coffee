@@ -19,7 +19,7 @@ public class SecurityConfig {
                 .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> res.setStatus(401)))
                 .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/prometheus", "/actuator/prometheus").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/cart").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/cart/items", "/api/cart/consume").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/cart/items/*").authenticated()

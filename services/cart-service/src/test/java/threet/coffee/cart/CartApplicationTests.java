@@ -24,6 +24,13 @@ class CartApplicationTests {
     }
 
     @Test
+    void prometheusMetricsAreAvailableForScraping() throws Exception {
+        var response = get("/actuator/prometheus");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("jvm_memory_used_bytes");
+    }
+
+    @Test
     void readinessIncludesDatabase() throws Exception {
         assertThat(get("/actuator/health/readiness").statusCode()).isEqualTo(200);
     }
