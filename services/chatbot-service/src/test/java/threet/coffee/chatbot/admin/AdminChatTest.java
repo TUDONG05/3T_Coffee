@@ -1,0 +1,104 @@
+package threet.coffee.chatbot.admin;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import threet.coffee.chatbot.knowledge.KnowledgeService;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+
+class AdminChatTest {
+    private static void reply(HttpExchange exchange, int status, String json) throws java.io.IOException {
+        byte[] body = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, body.length);
+        exchange.getResponseBody().write(body);
+        exchange.close();
+    }
+    private static HttpServer server() throws Exception { return HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0); }
+    private static String url(HttpServer server) { return "http://127.0.0.1:" + server.getAddress().getPort(); }
+    private static AdminTools tools(String base) { return new AdminTools(base, base, base, base, mock(KnowledgeService.class)); }
+
+    @Test void orderListForwardsTheAdminTokenAndOmitsContactDetails() throws Exception {
+        var server = server();
+        var seen = new ArrayList<String>();
+        server.createContext("/api/orders/admin", exchange -> {
+            seen.add(exchange.getRequestHeaders().getFirst("Authorization") + " " + exchange.getRequestURI().getRawQuery());
+            reply(exchange, 200, "{\"totalElements\":1,\"content\":[{\"id\":7,\"orderCode\":\"ORD-1\",\"customerName\":\"An\","
+                    + "\"customerPhone\":\"0900000000\",\"shippingAddress\":\"1 Nguyen Hue\",\"status\":\"PENDING\",\"paymentStatus\":\"UNPAID\","
+                    + "\"paymentMethod\":\"COD\",\"totalAmount\":35000,\"items\":[{\"productName\":\"Latte\"}]}]}");
+        });
+        server.start();
+        try {
+            var result = tools(url(server)).execute("list_orders", AdminTools.JSON.readTree("{\"status\":\"PENDING\",\"search\":\"an & co\"}"), "Bearer abc");
+            assertThat(seen.getFirst()).startsWith("Bearer abc").contains("status=PENDING").contains("search=an+%26+co");
+            assertThat(result.path("orders").get(0).path("orderCode").asText()).isEqualTo("ORD-1");
+            assertThat(result.path("orders").get(0).path("itemCount").asInt()).isEqualTo(1);
+            assertThat(result.toString()).doesNotContain("0900000000").doesNotContain("Nguyen Hue");
+        } finally { server.stop(0); }
+    }
+
+    @Test void downstreamForbiddenAndMissingTokenBecomeErrorsNotExceptions() throws Exception {
+        var server = server();
+        server.createContext("/api/users", exchange -> reply(exchange, 403, "{}"));
+        server.start();
+        try {
+            var tools = tools(url(server));
+            assertThat(tools.execute("list_users", AdminTools.JSON.createObjectNode(), "Bearer abc").has("error")).isTrue();
+            assertThat(tools.execute("list_users", AdminTools.JSON.createObjectNode(), null).path("error").asText()).contains("đăng nhập");
+            assertThat(tools.execute("delete_everything", AdminTools.JSON.createObjectNode(), "Bearer abc").has("error")).isTrue();
+            assertThat(tools.knows("delete_everything")).isFalse();
+        } finally { server.stop(0); }
+    }
+
+    @Test void modelCallsAToolThenAnswersFromItsResult() throws Exception {
+        var catalog = server();
+        var catalogAuth = new ArrayList<String>();
+        catalog.createContext("/api/categories", exchange -> {
+            catalogAuth.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            reply(exchange, 200, "[{\"id\":1,\"name\":\"Cà phê\",\"slug\":\"ca-phe\",\"productCount\":9}]");
+        });
+        catalog.start();
+        var gemini = server();
+        var bodies = new ArrayList<String>();
+        gemini.createContext("/models/", exchange -> {
+            bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            if (bodies.size() == 1) reply(exchange, 200, "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":"
+                    + "[{\"functionCall\":{\"name\":\"list_categories\",\"args\":{}}}]}}]}");
+            else reply(exchange, 200, "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Có 1 danh mục: Cà phê (9 món).\"}]}}]}");
+        });
+        gemini.start();
+        try {
+            var client = new GeminiAdminChatClient("key", "gemini-3.5-flash-lite", url(gemini), tools(url(catalog)));
+            var result = client.generate("Có những danh mục nào?", List.of(), "Bearer admin-token");
+            assertThat(result.answer()).contains("Cà phê");
+            assertThat(result.tools()).containsExactly("list_categories");
+            assertThat(catalogAuth).containsExactly("Bearer admin-token");
+            assertThat(bodies.getFirst()).contains("functionDeclarations").contains("list_orders");
+            assertThat(bodies.get(1)).contains("functionResponse").contains("ca-phe");
+        } finally { gemini.stop(0); catalog.stop(0); }
+    }
+
+    @Test void aModelThatNeverStopsCallingToolsIsCutOff() throws Exception {
+        var catalog = server();
+        catalog.createContext("/api/categories", exchange -> reply(exchange, 200, "[]"));
+        catalog.start();
+        var gemini = server();
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        gemini.createContext("/models/", exchange -> {
+            calls.incrementAndGet();
+            reply(exchange, 200, "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":"
+                    + "[{\"functionCall\":{\"name\":\"list_categories\",\"args\":{}}}]}}]}");
+        });
+        gemini.start();
+        try {
+            var client = new GeminiAdminChatClient("key", "gemini-3.5-flash-lite", url(gemini), tools(url(catalog)));
+            assertThatThrownBy(() -> client.generate("lặp", List.of(), "Bearer t")).isInstanceOf(IllegalStateException.class);
+            assertThat(calls.get()).isLessThanOrEqualTo(GeminiAdminChatClient.MAX_ROUNDS);
+        } finally { gemini.stop(0); catalog.stop(0); }
+    }
+}

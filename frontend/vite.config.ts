@@ -15,6 +15,12 @@ export default defineConfig(({ mode }) => {
           proxyTimeout: 150000,
           timeout: 150000,
         },
+        '/api/admin/chat': {
+          target: 'http://localhost:8086',
+          changeOrigin: true,
+          proxyTimeout: 150000,
+          timeout: 150000,
+        },
         '/api/knowledge': {
           target: 'http://localhost:8086',
           changeOrigin: true,
