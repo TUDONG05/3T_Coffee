@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Form, Image, Input, InputNumber, Modal, Pagination, Popconfirm, Select, Switch, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
+import ExportButton from '../components/ExportButton'
+import { cardColumns } from '../services/table'
+import { fetchAllPages } from '../services/export'
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -78,6 +81,21 @@ export default function AdminProductsPage() {
     if (e) e.preventDefault()
     setPage(0)
     setSearchQuery(searchInput.trim())
+  }
+
+  async function loadExportRows() {
+    const products = await fetchAllPages((exportPage, size) => {
+      const params = new URLSearchParams()
+      if (selectedCategory) params.set('category', selectedCategory)
+      if (searchQuery) params.set('q', searchQuery)
+      params.set('page', String(exportPage))
+      params.set('size', String(size))
+      return api.request<ProductPage>(`/products/admin?${params.toString()}`)
+    })
+    return [
+      ['Mã', 'Tên món', 'Danh mục', 'Giá (VND)', 'Mô tả', 'Đang bán', 'Thứ tự hiển thị'],
+      ...products.map((product) => [product.id, product.name, product.categoryName, product.price, product.description ?? '', product.available ? 'Có' : 'Không', product.displayOrder ?? '']),
+    ]
   }
 
   function openCreateModal() {
@@ -285,6 +303,7 @@ export default function AdminProductsPage() {
           <Button icon={<ReloadOutlined />} onClick={loadProducts} loading={loading}>
             Làm mới
           </Button>
+          <ExportButton name="san-pham" load={loadExportRows} />
           <Button
             type="primary"
             icon={<PlusOutlined />}
@@ -297,7 +316,8 @@ export default function AdminProductsPage() {
 
         <Table<Product>
           rowKey="id"
-          columns={columns}
+          columns={cardColumns(columns)}
+        className="card-table"
           dataSource={productData?.content || []}
           loading={loading}
           pagination={false}

@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Avatar, Button, Empty, Input, Modal, Select, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
+import ExportButton from '../components/ExportButton'
+import { cardColumns } from '../services/table'
+import { asText, fetchAllPages, formatDateTime } from '../services/export'
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -20,6 +23,8 @@ export default function CustomersPage() {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [version, setVersion] = useState(0)
+  const [roleFilter, setRoleFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [data, setData] = useState<AccountPage | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -30,10 +35,24 @@ export default function CustomersPage() {
 
   useLiveSearch(search, query, setQuery, setPage)
 
+  async function loadExportRows() {
+    const accounts = await fetchAllPages((exportPage, size) => {
+      const params = new URLSearchParams({ q: query, role: roleFilter, status: statusFilter, page: String(exportPage), size: String(size) })
+      return api.request<AccountPage>(`/users?${params}`)
+    })
+    return [
+      ['Mã', 'Họ tên', 'Email', 'Số điện thoại', 'Địa chỉ', 'Vai trò', 'Trạng thái', 'Ngày tạo'],
+      ...accounts.map((account) => [
+        account.id, account.fullName, account.email, asText(account.phone), account.deliveryAddress ?? '',
+        account.role === 'ADMIN' ? 'Quản trị' : 'Khách hàng', account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa', formatDateTime(account.createdAt),
+      ]),
+    ]
+  }
+
   useEffect(() => {
     let cancelled = false
     setLoading(true); setError('')
-    const params = new URLSearchParams({ q: query, page: String(page), size: String(pageSize) })
+    const params = new URLSearchParams({ q: query, role: roleFilter, status: statusFilter, page: String(page), size: String(pageSize) })
     api.request<AccountPage>(`/users?${params}`).then((result) => {
       if (!cancelled) {
         if (page > 0 && !result.content.length) setPage(page - 1)
@@ -42,7 +61,7 @@ export default function CustomersPage() {
     }).catch((failure: unknown) => { if (!cancelled) setError(getError(failure)) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [api, query, page, version])
+  }, [api, query, roleFilter, statusFilter, page, version])
 
   function find(event: FormEvent) {
     event.preventDefault()
@@ -101,16 +120,21 @@ export default function CustomersPage() {
       <form className="search-form" onSubmit={find} role="search">
         <label className="sr-only" htmlFor="customer-search">Tìm tài khoản theo tên hoặc email</label>
         <Input id="customer-search" value={search} prefix={<SearchOutlined/>} allowClear onChange={(event) => { setSearch(event.target.value); if (!event.target.value) { setQuery(''); setPage(0) } }} placeholder="Tìm theo họ tên hoặc email…" maxLength={150}/>
+        <Select aria-label="Lọc theo vai trò" value={roleFilter} style={{ minWidth: 150 }} onChange={(value) => { setRoleFilter(value); setPage(0) }}
+          options={[{ value: '', label: 'Tất cả vai trò' }, ...Object.entries(roleLabels).map(([role, label]) => ({ value: role, label }))]}/>
+        <Select aria-label="Lọc theo trạng thái" value={statusFilter} style={{ minWidth: 150 }} onChange={(value) => { setStatusFilter(value); setPage(0) }}
+          options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'ACTIVE', label: 'Hoạt động' }, { value: 'LOCKED', label: 'Đã khóa' }]}/>
         <Button loading={loading} icon={<ReloadOutlined/>} onClick={() => setVersion((value) => value + 1)}>Làm mới</Button>
+        <ExportButton name="tai-khoan" load={loadExportRows} />
       </form>
       {error ? <div className="table-message"><Notice persist>{error}</Notice><Button onClick={() => setVersion((value) => value + 1)}>Thử lại</Button></div> : <Table<Account>
-        className="customers-table"
+        className="customers-table card-table"
         rowKey="id"
-        columns={columns}
+        columns={cardColumns(columns)}
         dataSource={data?.content ?? []}
         loading={loading}
         tableLayout="fixed"
-        locale={{ emptyText: <Empty description={query ? 'Chưa tìm thấy tài khoản phù hợp' : 'Chưa có tài khoản'}>{query && <Button onClick={() => { setSearch(''); setQuery(''); setPage(0) }}>Xem tất cả tài khoản</Button>}</Empty> }}
+        locale={{ emptyText: <Empty description={query || roleFilter || statusFilter ? 'Chưa tìm thấy tài khoản phù hợp' : 'Chưa có tài khoản'}>{(query || roleFilter || statusFilter) && <Button onClick={() => { setSearch(''); setQuery(''); setRoleFilter(''); setStatusFilter(''); setPage(0) }}>Xem tất cả tài khoản</Button>}</Empty> }}
         pagination={{ current: page + 1, pageSize, total: data?.totalElements ?? 0, showSizeChanger: false, disabled: loading, onChange: (value) => setPage(value - 1), showTotal: (total, range) => `Hiển thị ${range[0]}–${range[1]} trên ${total} tài khoản` }}
       />}
     </section>

@@ -101,19 +101,25 @@ function AccountLayout({
   const { session } = useAuth()
   const isAdmin = session?.user.roles.includes('ADMIN')
   const isAdminArea = path === '/admin' || path.startsWith('/admin/')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1')
+  function toggleSidebar() {
+    setCollapsed((value) => {
+      localStorage.setItem('sidebar-collapsed', value ? '0' : '1')
+      return !value
+    })
+  }
 
   return (
-    <main id="main-content" className={isAdminArea ? 'account-layout account-layout-admin' : 'account-layout'}>
+    <main id="main-content" className={`${isAdminArea ? 'account-layout account-layout-admin' : 'account-layout'}${collapsed ? ' sidebar-collapsed' : ''}`}>
       <aside className="account-sidebar">
-
         <nav aria-label={isAdminArea ? 'Quản trị' : 'Tài khoản'} className="account-nav">
           {!isAdminArea && <>
           <Link
             href="/account"
             className={path === '/account' ? 'active' : ''}
             aria-current={path === '/account' ? 'page' : undefined}
-          >
-            <Icon name="user" />Thông tin cá nhân
+           title={'Thông tin cá nhân'}>
+            <Icon name="user" /><span className="nav-label">Thông tin cá nhân</span>
           </Link>
 
 
@@ -123,8 +129,8 @@ function AccountLayout({
               href="/account/password"
               className={path === '/account/password' ? 'active' : ''}
               aria-current={path === '/account/password' ? 'page' : undefined}
-            >
-              <Icon name="lock" />Đổi mật khẩu
+             title={'Đổi mật khẩu'}>
+              <Icon name="lock" /><span className="nav-label">Đổi mật khẩu</span>
             </Link>
           )}
 
@@ -136,44 +142,49 @@ function AccountLayout({
                 href="/admin/orders"
                 className={path === '/admin' || path === '/admin/orders' ? 'active' : ''}
                 aria-current={path === '/admin' || path === '/admin/orders' ? 'page' : undefined}
-              >
-                <Icon name="cup" />Quản lý đơn hàng
+               title={'Quản lý đơn hàng'}>
+                <Icon name="receipt" /><span className="nav-label">Quản lý đơn hàng</span>
               </Link>
               <Link
                 href="/admin/products"
                 className={path === '/admin/products' ? 'active' : ''}
                 aria-current={path === '/admin/products' ? 'page' : undefined}
-              >
-                <Icon name="cup" />Quản lý sản phẩm
+               title={'Quản lý sản phẩm'}>
+                <Icon name="cup" /><span className="nav-label">Quản lý sản phẩm</span>
               </Link>
               <Link
                 href="/admin/categories"
                 className={path === '/admin/categories' ? 'active' : ''}
                 aria-current={path === '/admin/categories' ? 'page' : undefined}
-              >
-                <Icon name="shield" />Quản lý danh mục
+               title={'Quản lý danh mục'}>
+                <Icon name="tag" /><span className="nav-label">Quản lý danh mục</span>
               </Link>
               <Link
                 href="/admin/customers"
                 className={path === '/admin/customers' ? 'active' : ''}
                 aria-current={path === '/admin/customers' ? 'page' : undefined}
-              >
-                <Icon name="users" />Tài khoản khách hàng
+               title={'Quản lý người dùng'}>
+                <Icon name="users" /><span className="nav-label">Quản lý người dùng</span>
               </Link>
               <Link
                 href="/admin/knowledge"
                 className={path === '/admin/knowledge' ? 'active' : ''}
                 aria-current={path === '/admin/knowledge' ? 'page' : undefined}
-              >
-                <Icon name="leaf" />Tài liệu tri thức
+               title={'Tài liệu tri thức'}>
+                <Icon name="book" /><span className="nav-label">Tài liệu tri thức</span>
               </Link>
               <Link href="/admin/statistics" className={path === '/admin/statistics' ? 'active' : ''}
-                aria-current={path === '/admin/statistics' ? 'page' : undefined}>
-                <span aria-hidden="true">▥</span>Thống kê
+                aria-current={path === '/admin/statistics' ? 'page' : undefined} title={'Thống kê'}>
+                <Icon name="chart" /><span className="nav-label">Thống kê</span>
               </Link>
             </>
           )}
         </nav>
+
+        <button type="button" className="sidebar-toggle" onClick={toggleSidebar} aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} title={collapsed ? 'Mở rộng' : 'Thu gọn'}>
+          <Icon name="chevron" size={16} /><span className="nav-label">Thu gọn</span>
+        </button>
 
       </aside>
 
@@ -218,7 +229,7 @@ function Application() {
       '/admin/products': 'Quản lý sản phẩm',
       '/admin/categories': 'Quản lý danh mục',
       '/admin/knowledge': 'Tài liệu tri thức RAG',
-      '/admin/customers': 'Tài khoản khách hàng',
+      '/admin/customers': 'Quản lý người dùng',
       '/admin/statistics': 'Thống kê',
     }
     document.title = `${(detailOrderId !== null ? 'Chi tiết đơn hàng' : /^\/products\/[1-9]\d*$/.test(path) ? 'Chi tiết sản phẩm' : titles[path]) ?? 'Không tìm thấy trang'} | 3T Coffee`
@@ -314,6 +325,9 @@ function Application() {
             <nav className="primary-nav" aria-label="Điều hướng chính">
               <Link href="/" className={path === '/' ? 'active' : ''}>Trang chủ</Link>
               <Link href="/menu" className={path === '/menu' || path.startsWith('/products/') ? 'active' : ''}>Thực đơn</Link>
+              {session && (
+                <Link href="/oder" className={path === '/oder' || detailOrderId !== null ? 'active' : ''}>Đơn hàng</Link>
+              )}
             </nav>
           </div>
 
@@ -341,7 +355,7 @@ function Application() {
                       ...(session.user.roles.includes('ADMIN')
                         ? [{ key: 'admin', icon: <Icon name="shield" size={18} />, label: <Link href="/admin">Trang quản trị</Link> }]
                         : []),
-                      { key: 'orders', icon: <Icon name="cup" size={18} />, label: <Link href="/oder">Đơn hàng của tôi</Link> },
+                      { key: 'orders', icon: <Icon name="receipt" size={18} />, label: <Link href="/oder">Đơn hàng của tôi</Link> },
                       { key: 'profile', icon: <Icon name="user" size={18} />, label: <Link href="/account">Hồ sơ cá nhân</Link> },
                       ...(session.user.passwordLoginEnabled !== false
                         ? [{ key: 'password', icon: <Icon name="lock" size={18} />, label: <Link href="/account/password">Đổi mật khẩu</Link> }]

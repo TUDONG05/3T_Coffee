@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Table } from 'antd'
 import type { TableColumnsType } from 'antd'
+import ExportButton from '../components/ExportButton'
+import { cardColumns } from '../services/table'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -37,6 +39,13 @@ export default function AdminCategoriesPage() {
   useEffect(() => {
     loadCategories()
   }, [])
+
+  async function loadExportRows() {
+    return [
+      ['Mã', 'Tên danh mục', 'Đường dẫn', 'Số món'],
+      ...categories.map((category) => [category.id, category.name, category.slug, category.productCount ?? 0]),
+    ]
+  }
 
   function openCreateModal() {
     setEditingCategory(null)
@@ -102,7 +111,6 @@ export default function AdminCategoriesPage() {
     { title: 'ID', dataIndex: 'id', width: 70, align: 'center' },
     { title: 'Tên danh mục', dataIndex: 'name', render: (val) => <strong>{val}</strong> },
     { title: 'Đường dẫn (slug)', dataIndex: 'slug', render: (val) => <code>{val}</code> },
-    { title: 'Thứ tự', dataIndex: 'displayOrder', width: 90, align: 'center' },
     { title: 'Số món', dataIndex: 'productCount', width: 100, align: 'center', render: (val) => val ?? 0 },
     {
       title: 'Thao tác',
@@ -141,6 +149,7 @@ export default function AdminCategoriesPage() {
             <Button icon={<ReloadOutlined />} onClick={loadCategories} loading={loading}>
               Làm mới
             </Button>
+            <ExportButton name="danh-muc" load={loadExportRows} />
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -154,7 +163,8 @@ export default function AdminCategoriesPage() {
 
         <Table<Category>
           rowKey="id"
-          columns={columns}
+          columns={cardColumns(columns)}
+        className="card-table"
           dataSource={categories}
           loading={loading}
           pagination={{

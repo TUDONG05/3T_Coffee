@@ -1,18 +1,21 @@
 import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Button, Card, Col, Empty, Input, Pagination, Row, Select, Spin } from 'antd'
-import { SearchOutlined } from '@ant-design/icons'
+import { Button, Card, Col, Empty, Input, Pagination, Row, Select, Spin, message } from 'antd'
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { Link } from '../components/navigation'
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import type { Category, ProductPage } from '../types'
+import { useCart } from '../context/CartContext'
+import type { Category, Product, ProductPage } from '../types'
 import '../components/product-detail-modal.css'
 
 const PAGE_SIZE = 12
 
 export default function MenuPage() {
   const { api } = useAuth()
+  const { addToCart, pending: cartPending } = useCart()
+  const [addingId, setAddingId] = useState<number | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedCategory, setSelectedCategory] = useState<string>('')
   const [searchInput, setSearchInput] = useState<string>('')
@@ -114,6 +117,16 @@ export default function MenuPage() {
     { label: 'Tên A-Z', value: 'name-asc' },
   ]
 
+  async function quickAdd(product: Product) {
+    if (addingId !== null) return
+    setAddingId(product.id)
+    try {
+      if (await addToCart(product)) message.success(`Đã thêm ${product.name} vào giỏ hàng!`)
+    } finally {
+      setAddingId(null)
+    }
+  }
+
   return (
     <main id="main-content" className="menu-page">
       <div className="menu-container">
@@ -177,9 +190,10 @@ export default function MenuPage() {
           </div>
         ) : (
           <>
-            <Row gutter={[20, 24]} className="product-grid">
+            <Row gutter={[{ xs: 10, sm: 20 }, { xs: 12, sm: 24 }]} className="product-grid">
               {productData.content.map((product) => (
-                <Col xs={24} sm={12} md={8} lg={6} xl={4} key={product.id}>
+                <Col xs={12} sm={12} md={8} lg={6} xl={4} key={product.id}>
+                  <div className="product-card-wrap">
                   <Link href={`/products/${product.id}`} className="product-card-link" aria-label={`Xem chi tiết ${product.name}`}>
                   <Card
                     hoverable
@@ -216,7 +230,6 @@ export default function MenuPage() {
                       </div>
                     }
                   >
-                    <div className="product-card-category">{product.categoryName}</div>
                     <h3 className="product-card-name" title={product.name}>{product.name}</h3>
                     <div className="product-card-footer">
                       <span className="product-card-price">
@@ -226,6 +239,18 @@ export default function MenuPage() {
                     </div>
                   </Card>
                   </Link>
+                  <Button
+                    className="product-quick-add"
+                    type="primary"
+                    shape="circle"
+                    icon={<PlusOutlined/>}
+                    aria-label={`Thêm ${product.name} vào giỏ hàng`}
+                    title={product.available ? "Thêm vào giỏ" : "Tạm hết món"}
+                    loading={addingId === product.id}
+                    disabled={!product.available || cartPending}
+                    onClick={() => void quickAdd(product)}
+                  />
+                  </div>
                 </Col>
               ))}
             </Row>
