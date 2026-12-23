@@ -117,41 +117,6 @@ export default function MenuPage() {
   return (
     <main id="main-content" className="menu-page">
       <div className="menu-container">
-        {/* Header Section */}
-        <header className="menu-header">
-          <div className="menu-header-left">
-            <h1 id="page-title" tabIndex={-1}>Thực đơn 3T Coffee</h1>
-            <p className="menu-subtitle">Chọn món yêu thích, tùy chỉnh đá đường và đặt giao tận nơi.</p>
-          </div>
-          {productData && (
-            <span className="product-count" aria-live="polite">
-              {productData.totalElements} món đang phục vụ
-            </span>
-          )}
-        </header>
-
-        {categories.length > 0 && (
-          <nav className="menu-category-pills" aria-label="Lọc nhanh danh mục">
-            <button
-              type="button"
-              className={`menu-pill${selectedCategory === '' ? ' is-active' : ''}`}
-              onClick={() => handleCategoryChange('')}
-            >
-              Tất cả
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className={`menu-pill${selectedCategory === cat.slug ? ' is-active' : ''}`}
-                onClick={() => handleCategoryChange(cat.slug)}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </nav>
-        )}
-
         {/* Filter Bar */}
         <form className="menu-filter-bar" onSubmit={handleSearch}>
           <div className="filter-item filter-search">
@@ -214,7 +179,7 @@ export default function MenuPage() {
           <>
             <Row gutter={[20, 24]} className="product-grid">
               {productData.content.map((product) => (
-                <Col xs={24} sm={12} md={8} lg={6} key={product.id}>
+                <Col xs={24} sm={12} md={8} lg={6} xl={4} key={product.id}>
                   <Link href={`/products/${product.id}`} className="product-card-link" aria-label={`Xem chi tiết ${product.name}`}>
                   <Card
                     hoverable

@@ -1,7 +1,7 @@
 import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Avatar, Button, Empty, Input, Modal, Space, Table, Tag } from 'antd'
+import { Avatar, Button, Empty, Input, Modal, Select, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Notice, getError } from '../components/ui'
@@ -73,18 +73,23 @@ export default function CustomersPage() {
   }
 
   const columns: TableColumnsType<Account> = [
-    { title: 'Khách hàng', key: 'customer', width: '26%', render: (_, account) => <div className="table-user"><Avatar>{account.fullName?.trim().charAt(0).toUpperCase() || 'K'}</Avatar><div><strong>{account.fullName || 'Chưa cập nhật'}{account.id === session?.user.id && <Tag>Bạn</Tag>}</strong><span>{account.email}</span></div></div> },
+    { title: 'Khách hàng', key: 'customer', width: '23%', render: (_, account) => <div className="table-user"><Avatar>{account.fullName?.trim().charAt(0).toUpperCase() || 'K'}</Avatar><div><strong>{account.fullName || 'Chưa cập nhật'}{account.id === session?.user.id && <Tag>Bạn</Tag>}</strong><span>{account.email}</span></div></div> },
     { title: 'Số điện thoại', dataIndex: 'phone', width: '13%', render: (value: string | null) => value || <span className="muted">Chưa cập nhật</span> },
     { title: 'Địa chỉ nhận hàng', dataIndex: 'deliveryAddress', width: '17%', className: 'address-cell', render: (value: string | null) => value || <span className="muted">Chưa cập nhật</span> },
-    { title: 'Vai trò', dataIndex: 'role', width: '12%', render: (value: Account['role']) => <Tag color={value === 'ADMIN' ? 'gold' : 'default'}>{roleLabels[value]}</Tag> },
+    { title: 'Vai trò', dataIndex: 'role', width: '15%', render: (value: Account['role'], account) => <Select<Account['role']>
+      aria-label={`Vai trò của ${account.fullName || account.email}`}
+      value={value}
+      disabled={account.id === session?.user.id || saving}
+      title={account.id === session?.user.id ? 'Không thể đổi quyền của chính bạn' : undefined}
+      style={{ width: '100%', minWidth: 125 }}
+      options={Object.entries(roleLabels).map(([role, label]) => ({ value: role, label }))}
+      onChange={(role) => { if (role !== value) selectAction({ account, kind: 'role', role }) }}
+    /> },
     { title: 'Trạng thái', dataIndex: 'status', width: '11%', render: (value: Account['status']) => <Tag color={value === 'ACTIVE' ? 'success' : 'error'}>{value === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</Tag> },
     { title: 'Ngày tạo', dataIndex: 'createdAt', width: '11%', render: (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value.endsWith('Z') ? value : `${value}Z`)) },
     { title: 'Thao tác', key: 'actions', width: '10%', render: (_, account) => {
       const self = account.id === session?.user.id
-      return <Space orientation="vertical" size={6} style={{ maxWidth: '100%' }}>
-        <Button size="small" disabled={self} title={self ? 'Không thể đổi quyền của chính bạn' : undefined} onClick={() => selectAction({ account, kind: 'role', role: account.role === 'ADMIN' ? 'CUSTOMER' : 'ADMIN' })}>Gán quyền</Button>
-        <Button size="small" danger={account.status === 'ACTIVE'} disabled={self} title={self ? 'Không thể khóa tài khoản của chính bạn' : undefined} onClick={() => selectAction({ account, kind: 'status', status: account.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' })}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</Button>
-      </Space>
+      return <Button size="small" danger={account.status === 'ACTIVE'} disabled={self} title={self ? 'Không thể khóa tài khoản của chính bạn' : undefined} onClick={() => selectAction({ account, kind: 'status', status: account.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' })}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</Button>
     } },
   ]
 
