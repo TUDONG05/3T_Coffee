@@ -20,12 +20,11 @@
 .product-modal-quantity { display: flex; align-items: center; gap: 6px; }
 .product-modal-quantity .ant-input-number { width: 60px; }
 .product-modal-quantity input { text-align: center; }
-.product-modal-note { display: grid; gap: 6px; margin-bottom: 18px; }
-.product-modal-note .ant-input { width: 100%; }
 .product-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .product-modal-actions .ant-btn { width: 100%; height: 44px; padding-inline: 10px; font-size: 14px; font-weight: 600; }
 .product-modal-review-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .product-modal-review-heading h3 { margin: 0; font-size: 18px; }
+.product-modal-review-note { color: #777; font-size: 13px; }
 .product-modal-review-form { background: #faf8f6; border: 1px solid #eee5de; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
 .product-reviews-section .ant-list-item-meta-title > div { flex-wrap: wrap; }
 .product-reviews-section .ant-list-item-meta-description { overflow-wrap: anywhere; white-space: pre-wrap; }

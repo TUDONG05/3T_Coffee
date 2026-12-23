@@ -46,3 +46,4 @@
   .order-history-card .ant-card-body { padding: 16px; }
   .order-history-items li { gap: 8px; }
 }
+.order-history-items li > div .order-review-link { color: #b3261e; font-size: 13px; font-weight: 600; }

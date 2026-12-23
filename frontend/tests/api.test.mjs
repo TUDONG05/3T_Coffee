@@ -189,3 +189,16 @@ test('refresh không ghi đè hồ sơ vừa được cập nhật trong lúc ch
   assert.equal(session.user.deliveryAddress, '12 Nguyễn Trãi, TP.HCM')
   assert.equal(session.accessToken, 'new-access')
 })
+
+test('review errors keep the server explanation instead of a generic permission message', async () => {
+  const client = createApiClient({
+    getSession: () => ({ accessToken: 'a', refreshToken: 'r', expiresIn: 1, user: { id: 1, email: 'a@b.c', fullName: 'A', phone: null, deliveryAddress: null, roles: ['CUSTOMER'], passwordLoginEnabled: true } }),
+    saveSession: () => {},
+    transport: async () => new Response(JSON.stringify({ detail: 'Bạn chỉ có thể đánh giá món đã mua và nhận hàng.' }), { status: 403, headers: { 'Content-Type': 'application/json' } }),
+  })
+  await assert.rejects(() => client.request('/reviews', { method: 'POST', body: { productId: 1, rating: 5, comment: '' } }), (error) => {
+    assert.equal(error.status, 403)
+    assert.match(error.message, /đã mua/)
+    return true
+  })
+})

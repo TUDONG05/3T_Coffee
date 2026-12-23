@@ -32,7 +32,7 @@ export default function OrderHistoryCard({ order, onPay, paymentLoading, payment
         <ul className="order-history-items">{order.items.map(item => <li key={item.id}>
           <div className="order-history-product">
             <OrderProductImage key={item.productImage} src={item.productImage} name={item.productName}/>
-            <div><strong>{item.productName} × {item.quantity}</strong><span>Đơn giá: {formatOrderMoney(item.unitPrice)}</span>{item.options && <span>{item.options}</span>}</div>
+            <div><strong>{item.productName} × {item.quantity}</strong><span>Đơn giá: {formatOrderMoney(item.unitPrice)}</span>{item.options && <span>{item.options}</span>}{order.status === 'COMPLETED' && <Link className="order-review-link" href={`/products/${item.productId}?review=1`}>Đánh giá món này</Link>}</div>
           </div>
           <strong>{formatOrderMoney(item.subtotal)}</strong>
         </li>)}</ul>
