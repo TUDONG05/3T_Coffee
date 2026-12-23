@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import threet.coffee.catalog.dto.CatalogDtos.*;
 import threet.coffee.catalog.entity.Category;
 import threet.coffee.catalog.entity.Product;
+import threet.coffee.catalog.client.OrderClient;
 import threet.coffee.catalog.entity.Review;
 import threet.coffee.catalog.exception.CatalogConflictException;
 import threet.coffee.catalog.exception.CategoryNotFoundException;
@@ -26,11 +27,17 @@ public class CatalogService {
     private static final Pattern NONLATIN = Pattern.compile("[^\\w-]");
     private static final Pattern WHITESPACE = Pattern.compile("[\\s]");
 
+    static final java.time.Duration REVIEW_EDIT_WINDOW = java.time.Duration.ofDays(7);
+
     private final CategoryRepository categoryRepo;
     private final ProductRepository productRepo;
     private final ReviewRepository reviewRepo;
 
-    public CatalogService(CategoryRepository categoryRepo, ProductRepository productRepo, ReviewRepository reviewRepo) {
+    private final OrderClient orderClient;
+
+    public CatalogService(CategoryRepository categoryRepo, ProductRepository productRepo, ReviewRepository reviewRepo,
+                          OrderClient orderClient) {
+        this.orderClient = orderClient;
         this.categoryRepo = categoryRepo;
         this.productRepo = productRepo;
         this.reviewRepo = reviewRepo;
@@ -283,8 +290,20 @@ public class CatalogService {
         return new RatingSummaryDto(productId, avg, total);
     }
 
+    /**
+     * The completed order whose purchase of the product has not been reviewed yet, if any.
+     * Each purchase can be reviewed once. Calls order-service, so keep it outside transactions.
+     */
+    public java.util.Optional<Long> reviewableOrderId(Long userId, Long productId) {
+        if (userId == null) return java.util.Optional.empty();
+        List<Long> completed = orderClient.completedOrderIds(userId, productId);
+        if (completed.isEmpty()) return java.util.Optional.empty();
+        java.util.Set<Long> reviewed = new java.util.HashSet<>(reviewRepo.findReviewedOrderIds(userId, productId));
+        return completed.stream().filter(id -> !reviewed.contains(id)).findFirst();
+    }
+
     @Transactional
-    public ReviewDto createReview(Long userId, String userName, CreateReviewRequest req) {
+    public ReviewDto createReview(Long userId, String userName, Long orderId, CreateReviewRequest req) {
         if (!productRepo.existsById(req.productId())) {
             throw new ProductNotFoundException(req.productId());
         }
@@ -293,10 +312,36 @@ public class CatalogService {
             userName = "Khách hàng #" + userId;
         }
 
-        Review review = new Review(req.productId(), userId, userName.trim(), req.rating(), req.comment() != null ? req.comment().trim() : "");
-        review = reviewRepo.save(review);
+        Review review = new Review(req.productId(), userId, orderId, userName.trim(), req.rating(),
+                req.comment() != null ? req.comment().trim() : "");
+        try {
+            review = reviewRepo.saveAndFlush(review);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new CatalogConflictException("Bạn đã đánh giá món này cho lần mua đó rồi.");
+        }
         return toReviewDto(review);
     }
+
+    /** Reviewers may change their own review for {@link #REVIEW_EDIT_WINDOW} after posting it. */
+    @Transactional
+    public ReviewDto updateReview(Long reviewId, Long currentUserId, UpdateReviewRequest req) {
+        Review review = reviewRepo.findById(reviewId).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Không tìm thấy đánh giá."));
+        if (currentUserId == null || !review.getUserId().equals(currentUserId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền sửa đánh giá của người khác.");
+        }
+        if (review.getCreatedAt().plus(REVIEW_EDIT_WINDOW).isBefore(java.time.LocalDateTime.now())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Đã quá 7 ngày nên không thể sửa đánh giá này.");
+        }
+        review.setRating(req.rating());
+        review.setComment(req.comment() != null ? req.comment().trim() : "");
+        review.setUpdatedAt(java.time.LocalDateTime.now());
+        return toReviewDto(review);
+    }
+
 
     @Transactional
     public void deleteReview(Long reviewId, Long currentUserId, boolean isAdmin) {
@@ -355,7 +400,8 @@ public class CatalogService {
                 r.getUserName(),
                 r.getRating(),
                 r.getComment(),
-                r.getCreatedAt()
+                r.getCreatedAt(),
+                r.getUpdatedAt()
         );
     }
 

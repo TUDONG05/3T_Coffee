@@ -124,6 +124,13 @@ public class CatalogController {
         return catalogService.getRatingSummary(productId);
     }
 
+    @GetMapping("/reviews/eligibility/{productId}")
+    public java.util.Map<String, Boolean> reviewEligibility(
+            @AuthenticationPrincipal AuthUser user,
+            @PathVariable Long productId) {
+        return java.util.Map.of("canReview", user != null && catalogService.reviewableOrderId(user.id(), productId).isPresent());
+    }
+
     @PostMapping("/reviews")
     @ResponseStatus(HttpStatus.CREATED)
     public ReviewDto createReview(
@@ -131,7 +138,19 @@ public class CatalogController {
             @Valid @RequestBody CreateReviewRequest req) {
         Long userId = user != null ? user.id() : 1L;
         String userName = user != null && user.name() != null ? user.name() : "Khách hàng";
-        return catalogService.createReview(userId, userName, req);
+        // Checked before the transaction opens so the order-service call never holds a database connection.
+        Long orderId = catalogService.reviewableOrderId(userId, req.productId()).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Bạn chỉ có thể đánh giá món đã mua và nhận hàng, mỗi lần mua một đánh giá."));
+        return catalogService.createReview(userId, userName, orderId, req);
+    }
+
+    @PutMapping("/reviews/{id}")
+    public ReviewDto updateReview(
+            @AuthenticationPrincipal AuthUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateReviewRequest req) {
+        return catalogService.updateReview(id, user != null ? user.id() : null, req);
     }
 
     @DeleteMapping("/reviews/{id}")

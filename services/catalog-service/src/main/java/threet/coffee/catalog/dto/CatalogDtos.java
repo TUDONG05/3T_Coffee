@@ -93,11 +93,17 @@ public final class CatalogDtos {
             String userName,
             int rating,
             String comment,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
     ) {}
 
     public record CreateReviewRequest(
             @NotNull Long productId,
+            @Min(1) @Max(5) int rating,
+            @Size(max = 1000) String comment
+    ) {}
+
+    public record UpdateReviewRequest(
             @Min(1) @Max(5) int rating,
             @Size(max = 1000) String comment
     ) {}

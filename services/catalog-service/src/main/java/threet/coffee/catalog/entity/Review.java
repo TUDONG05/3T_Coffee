@@ -17,6 +17,9 @@ public class Review {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @Column(name = "order_id")
+    private Long orderId;
+
     @Column(name = "user_name", nullable = false, length = 150)
     private String userName;
 
@@ -29,10 +32,14 @@ public class Review {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
     public Review() {
     }
 
-    public Review(Long productId, Long userId, String userName, int rating, String comment) {
+    public Review(Long productId, Long userId, Long orderId, String userName, int rating, String comment) {
+        this.orderId = orderId;
         this.productId = productId;
         this.userId = userId;
         this.userName = userName;
@@ -83,6 +90,18 @@ public class Review {
 
     public void setComment(String comment) {
         this.comment = comment;
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
     public LocalDateTime getCreatedAt() {

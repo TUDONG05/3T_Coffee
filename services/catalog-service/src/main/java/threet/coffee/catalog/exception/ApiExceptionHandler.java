@@ -16,6 +16,12 @@ public class ApiExceptionHandler {
         return detail;
     }
 
+    /** Answered directly so the status and message survive Spring Security's error dispatch. */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    ProblemDetail handleResponseStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason());
+    }
+
     @ExceptionHandler(CatalogConflictException.class)
     ProblemDetail handleConflict(CatalogConflictException ex) {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());

@@ -98,15 +98,20 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse listAccounts(String query, int page, int size) {
+    public PageResponse listAccounts(String query, String role, String status, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        if (query == null || query.isBlank()) {
-            return toPageResponse(users.findAll(pageRequest));
-        }
-        String like = "%" + query.trim().toLowerCase() + "%";
-        Specification<User> spec = (root, cq, cb) -> cb.or(
-                cb.like(cb.lower(root.get("email")), like),
-                cb.like(cb.lower(root.get("fullName")), like));
+        UserRole roleFilter = role == null || role.isBlank() ? null : UserRole.valueOf(role.trim().toUpperCase());
+        UserStatus statusFilter = status == null || status.isBlank() ? null : UserStatus.valueOf(status.trim().toUpperCase());
+        String like = query == null || query.isBlank() ? null : "%" + query.trim().toLowerCase() + "%";
+        Specification<User> spec = (root, cq, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> filters = new java.util.ArrayList<>();
+            if (like != null) {
+                filters.add(cb.or(cb.like(cb.lower(root.get("email")), like), cb.like(cb.lower(root.get("fullName")), like)));
+            }
+            if (roleFilter != null) filters.add(cb.equal(root.get("role"), roleFilter));
+            if (statusFilter != null) filters.add(cb.equal(root.get("status"), statusFilter));
+            return cb.and(filters.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
         return toPageResponse(users.findAll(spec, pageRequest));
     }
 

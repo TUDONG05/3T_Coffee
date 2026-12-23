@@ -19,5 +19,6 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     long countByProductId(Long productId);
 
-    boolean existsByProductIdAndUserId(Long productId, Long userId);
+    @Query("SELECT r.orderId FROM Review r WHERE r.userId = :userId AND r.productId = :productId AND r.orderId IS NOT NULL")
+    List<Long> findReviewedOrderIds(@Param("userId") Long userId, @Param("productId") Long productId);
 }

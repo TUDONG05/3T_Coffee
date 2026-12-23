@@ -259,6 +259,11 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.List<Long> completedOrderIds(long userId, long productId) {
+        return orderRepository.completedOrderIds(userId, productId);
+    }
+
+    @Transactional(readOnly = true)
     public OrderDto getOrderById(Long orderId, AuthUser user, String bearer, boolean includePayment) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Không tìm thấy đơn hàng #" + orderId));
