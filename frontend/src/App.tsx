@@ -409,7 +409,9 @@ function Application() {
       <footer className="site-footer">
         <span>© {new Date().getFullYear()} 3T Coffee — Cà phê rang xay mỗi ngày</span>
       </footer>
-      {path !== '/admin' && !path.startsWith('/admin/') && <ChatWidget key={`${session?.user.id ?? 'guest'}-${getGeneration()}`} />}
+      {path !== '/admin' && !path.startsWith('/admin/')
+        ? <ChatWidget key={`${session?.user.id ?? 'guest'}-${getGeneration()}`} />
+        : session?.user.roles.includes('ADMIN') && <ChatWidget admin key={`admin-${session.user.id}-${getGeneration()}`} />}
     </div>
   )
 }
