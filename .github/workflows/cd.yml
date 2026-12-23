@@ -33,6 +33,7 @@ jobs:
           name: coffee-release
           path: ${{ runner.temp }}/release-artifact
       - name: Verify release integrity and current develop revision
+        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -42,10 +43,11 @@ jobs:
           test "$(tar -xOzf coffee-release.tar.gz RELEASE_TAG)" = "$GITHUB_SHA"
           latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
           if [[ "$latest" != "$GITHUB_SHA" ]]; then
-            echo "Refusing to deploy an outdated develop revision. Current: $latest; release: $GITHUB_SHA" >&2
-            exit 1
+            echo "::notice::Skipping deploy: develop moved on. Current: $latest; release: $GITHUB_SHA. The newer run deploys it."
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Send release over SSH
+        if: steps.verify.outputs.superseded != 'true'
         env:
           SSH_PRIVATE_KEY: ${{ secrets.COFFEE_SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ vars.COFFEE_SSH_KNOWN_HOSTS }}
@@ -63,6 +65,7 @@ jobs:
               -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tudong@coffee.tudv.tech \
               < "$RUNNER_TEMP/release-artifact/coffee-release.tar.gz"
       - name: Verify public HTTPS
+        if: steps.verify.outputs.superseded != 'true'
         run: |
           set -euo pipefail
           bash scripts/smoke-deployment.sh https://coffee.tudv.tech "$GITHUB_SHA"
