@@ -102,7 +102,7 @@ function AccountLayout({
   const isAdminArea = path === '/admin' || path.startsWith('/admin/')
 
   return (
-    <main id="main-content" className="account-layout">
+    <main id="main-content" className={isAdminArea ? 'account-layout account-layout-admin' : 'account-layout'}>
       <aside className="account-sidebar">
 
         <nav aria-label={isAdminArea ? 'Quản trị' : 'Tài khoản'} className="account-nav">

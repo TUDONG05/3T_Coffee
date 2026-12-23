@@ -614,6 +614,16 @@ h2 {
   gap:40px;
 }
 
+.account-layout-admin {
+  max-width:none;
+  margin:0;
+  padding-left:0;
+}
+
+.account-layout-admin .account-sidebar {
+  padding-left:16px;
+}
+
 .order-page-container {
   width:100%;
   max-width:1200px;
@@ -1489,70 +1499,7 @@ h2 {
 .menu-container {
   max-width: 1340px;
   margin: 0 auto;
-  padding: 36px 30px 80px;
-}
-
-.menu-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-
-.menu-header-left h1 {
-  font-size: clamp(28px, 3.6vw, 38px);
-  font-weight: 800;
-  color: var(--espresso);
-  letter-spacing: -1px;
-  margin-bottom: 6px;
-}
-
-.menu-subtitle {
-  font-size: 15px;
-  color: var(--muted);
-  margin: 0;
-}
-
-.product-count {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
-  margin-bottom: 4px;
-  display: inline-block;
-  font-variant-numeric: tabular-nums;
-}
-
-.menu-category-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-.menu-pill {
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--border);
-  background: #ffffff;
-  color: #333333;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color .15s ease, background .15s ease, color .15s ease;
-}
-
-.menu-pill:hover {
-  border-color: var(--coffee);
-  color: var(--espresso);
-  background: #fff5f7;
-}
-
-.menu-pill.is-active {
-  border-color: var(--coffee);
-  background: var(--coffee);
-  color: #ffffff;
+  padding: 12px 30px 80px;
 }
 
 .menu-filter-bar {
@@ -1644,7 +1591,7 @@ h2 {
 .product-card-cover {
   position: relative;
   width: 100%;
-  height: 250px;
+  height: 190px;
   overflow: hidden;
   background: #faf4ed;
 }
@@ -1739,7 +1686,7 @@ h2 {
 
 @media(max-width: 800px) {
   .menu-container {
-    padding: 24px 16px 60px;
+    padding: 12px 16px 60px;
   }
   .menu-filter-bar {
     flex-direction: column;
@@ -1756,4 +1703,25 @@ h2 {
   .menu-search-btn {
     width: 100%;
   }
+}
+
+/* Full-width layout: content spans the viewport instead of a centered column. */
+.header-inner,
+.site-footer,
+.landing-hero,
+.coffee-intro,
+.menu-container,
+.account-layout,
+.order-page-container,
+.global-notice {
+  max-width:none;
+}
+
+@media (min-width:1025px) {
+  .header-inner,
+  .landing-hero,
+  .menu-container,
+  .order-page-container { padding-left:48px; padding-right:48px; }
+  .coffee-intro { margin-left:48px; margin-right:48px; }
+  .global-notice { width:calc(100% - 96px); }
 }
