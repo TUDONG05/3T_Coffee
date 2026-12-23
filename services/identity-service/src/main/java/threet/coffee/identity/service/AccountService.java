@@ -1,6 +1,9 @@
 package threet.coffee.identity.service;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -17,11 +20,13 @@ import threet.coffee.identity.dto.UserDtos.RoleUpdateRequest;
 import threet.coffee.identity.dto.UserDtos.StatusUpdateRequest;
 import threet.coffee.identity.dto.UserDtos.UpdateProfileRequest;
 import threet.coffee.identity.entity.User;
+import threet.coffee.identity.entity.UserAvatar;
 import threet.coffee.identity.entity.UserRole;
 import threet.coffee.identity.entity.UserStatus;
 import threet.coffee.identity.exception.SelfLockException;
 import threet.coffee.identity.exception.UserNotFoundException;
 import threet.coffee.identity.exception.WrongCurrentPasswordException;
+import threet.coffee.identity.repository.UserAvatarRepository;
 import threet.coffee.identity.repository.UserRepository;
 
 @Service
@@ -31,7 +36,11 @@ public class AccountService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
 
-    public AccountService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokenService) {
+    private final UserAvatarRepository avatars;
+
+    public AccountService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokenService,
+                          UserAvatarRepository avatars) {
+        this.avatars = avatars;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -40,8 +49,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public UserInfo currentUser() {
         User user = requireCurrentUser();
-        return new UserInfo(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getDeliveryAddress(),
-                List.of(user.getRole().name()), user.getGoogleSub() == null);
+        return UserInfo.of(user);
     }
 
     @Transactional
@@ -52,8 +60,31 @@ public class AccountService {
         if (request.phone() != null) user.setPhone(request.phone());
         if (request.deliveryAddress() != null) user.setDeliveryAddress(request.deliveryAddress());
         users.save(user);
-        return new UserInfo(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getDeliveryAddress(),
-                List.of(user.getRole().name()), user.getGoogleSub() == null);
+        return UserInfo.of(user);
+    }
+
+    @Transactional
+    public UserInfo updateAvatar(byte[] bytes) {
+        String contentType = AvatarImage.detect(bytes);
+        User user = requireCurrentUser();
+        avatars.save(new UserAvatar(user.getId(), contentType, bytes));
+        user.setAvatarUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        users.save(user);
+        return UserInfo.of(user);
+    }
+
+    @Transactional
+    public UserInfo removeAvatar() {
+        User user = requireCurrentUser();
+        avatars.deleteById(user.getId());
+        user.setAvatarUpdatedAt(null);
+        users.save(user);
+        return UserInfo.of(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UserAvatar> currentAvatar() {
+        return avatars.findById(requireCurrentUser().getId());
     }
 
     @Transactional

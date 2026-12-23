@@ -1,6 +1,7 @@
 package threet.coffee.identity.exception;
 
 import org.springframework.http.HttpStatus;
+import threet.coffee.identity.service.AvatarImage;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -30,6 +31,16 @@ public class ApiExceptionHandler {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason());
         detail.setTitle("Turnstile verification failed");
         return detail;
+    }
+
+    @ExceptionHandler(InvalidAvatarException.class)
+    ProblemDetail handleInvalidAvatar(InvalidAvatarException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ProblemDetail handleUploadTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, AvatarImage.tooLarge().getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

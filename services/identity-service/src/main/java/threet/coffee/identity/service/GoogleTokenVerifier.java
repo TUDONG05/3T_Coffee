@@ -53,9 +53,21 @@ public class GoogleTokenVerifier {
             if (name == null || name.isBlank()) name = email.substring(0, email.indexOf('@'));
             name = name.trim();
             if (name.length() > 150) name = name.substring(0, 150);
-            return new VerifiedIdentity(subject, email.trim().toLowerCase(Locale.ROOT), name);
+            return new VerifiedIdentity(subject, email.trim().toLowerCase(Locale.ROOT), name, safePicture(jwt.getClaimAsString("picture")));
         } catch (JwtException | IllegalArgumentException ex) {
             throw new GoogleAuthenticationException();
+        }
+    }
+
+    /** Only https images served from Google's own domain are kept, so the browser never loads arbitrary third-party URLs. */
+    private static String safePicture(String picture) {
+        if (picture == null || picture.length() > 500) return null;
+        try {
+            java.net.URI uri = java.net.URI.create(picture);
+            String host = uri.getHost();
+            return "https".equals(uri.getScheme()) && host != null && host.endsWith(".googleusercontent.com") ? picture : null;
+        } catch (IllegalArgumentException ex) {
+            return null;
         }
     }
 }

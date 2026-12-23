@@ -13,7 +13,7 @@ public final class GoogleAuthDtos {
         @Override
         public String toString() { return "GoogleChallenge[nonce=REDACTED]"; }
     }
-    public record VerifiedIdentity(String subject, String email, String name) {}
+    public record VerifiedIdentity(String subject, String email, String name, String picture) {}
 
     private GoogleAuthDtos() {}
 }

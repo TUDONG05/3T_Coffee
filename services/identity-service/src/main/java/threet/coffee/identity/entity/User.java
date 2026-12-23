@@ -37,9 +37,19 @@ public class User {
     @Column(name = "delivery_address", length = 500)
     private String deliveryAddress;
 
+    @Column(name = "google_picture_url", length = 500)
+    private String googlePictureUrl;
+
+    @Column(name = "avatar_updated_at")
+    private LocalDateTime avatarUpdatedAt;
+
     @Column(name = "google_sub", unique = true, length = 255)
     private String googleSub;
 
+    public String getGooglePictureUrl() { return googlePictureUrl; }
+    public void setGooglePictureUrl(String googlePictureUrl) { this.googlePictureUrl = googlePictureUrl; }
+    public LocalDateTime getAvatarUpdatedAt() { return avatarUpdatedAt; }
+    public void setAvatarUpdatedAt(LocalDateTime avatarUpdatedAt) { this.avatarUpdatedAt = avatarUpdatedAt; }
     public String getGoogleSub() { return googleSub; }
     public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
 
