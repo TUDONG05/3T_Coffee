@@ -434,7 +434,7 @@ export default function AdminProductsPage() {
             </Form.Item>
           </div>
 
-          <Form.Item label="Ảnh sản phẩm" validateStatus={imageError ? 'error' : undefined} help={imageError || 'JPG, PNG hoặc WebP, tối đa 2 MB.'}>
+          <Form.Item label="Ảnh sản phẩm" validateStatus={imageError ? 'error' : undefined} help={imageError || 'JPG, PNG hoặc WebP, tối đa 2 MB. Bỏ trống để giữ ảnh hiện tại.'}>
             <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
               {imagePreview || watchedImageUrl
                 ? <img src={imagePreview || watchedImageUrl} alt="Ảnh sản phẩm" width={72} height={72}
@@ -449,11 +449,9 @@ export default function AdminProductsPage() {
             </div>
           </Form.Item>
 
-          <Form.Item
-            name="imageUrl"
-            label="Hoặc dùng đường dẫn ảnh (URL)"
-          >
-            <Input placeholder="https://..." />
+          {/* Not editable: kept so saving the other fields does not wipe the product's current image. */}
+          <Form.Item name="imageUrl" hidden>
+            <Input />
           </Form.Item>
 
           <Form.Item
