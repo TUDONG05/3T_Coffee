@@ -102,7 +102,20 @@ function AccountLayout({
   const isAdmin = session?.user.roles.includes('ADMIN')
   const isAdminArea = path === '/admin' || path.startsWith('/admin/')
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1')
+  const [railOpen, setRailOpen] = useState(false)
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 900px)').matches)
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 900px)')
+    const sync = () => { setNarrow(query.matches); setRailOpen(false) }
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
+  const expanded = narrow ? railOpen : !collapsed
   function toggleSidebar() {
+    if (narrow) {
+      setRailOpen((value) => !value)
+      return
+    }
     setCollapsed((value) => {
       localStorage.setItem('sidebar-collapsed', value ? '0' : '1')
       return !value
@@ -110,8 +123,13 @@ function AccountLayout({
   }
 
   return (
-    <main id="main-content" className={`${isAdminArea ? 'account-layout account-layout-admin' : 'account-layout'}${collapsed ? ' sidebar-collapsed' : ''}`}>
-      <aside className="account-sidebar">
+    <main id="main-content" className={`${isAdminArea ? 'account-layout account-layout-admin' : 'account-layout'}${collapsed ? ' sidebar-collapsed' : ''}${railOpen ? ' rail-open' : ''}`}>
+      <aside className="account-sidebar" onClick={(event) => { if ((event.target as HTMLElement).closest('a')) setRailOpen(false) }}>
+        <div className="sidebar-sticky">
+        <button type="button" className="sidebar-toggle" onClick={toggleSidebar} aria-expanded={expanded}
+          aria-label={expanded ? 'Thu gọn thanh bên' : 'Mở rộng thanh bên'} title={expanded ? 'Thu gọn' : 'Mở rộng'}>
+          <Icon name="chevron" size={16} /><span className="nav-label">Thu gọn</span>
+        </button>
         <nav aria-label={isAdminArea ? 'Quản trị' : 'Tài khoản'} className="account-nav">
           {!isAdminArea && <>
           <Link
@@ -180,11 +198,7 @@ function AccountLayout({
             </>
           )}
         </nav>
-
-        <button type="button" className="sidebar-toggle" onClick={toggleSidebar} aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} title={collapsed ? 'Mở rộng' : 'Thu gọn'}>
-          <Icon name="chevron" size={16} /><span className="nav-label">Thu gọn</span>
-        </button>
+        </div>
 
       </aside>
 
