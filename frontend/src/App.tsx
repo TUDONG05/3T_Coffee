@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Avatar, Badge, Button, Dropdown, Spin } from 'antd'
+import { Badge, Button, Dropdown, Spin } from 'antd'
 import { ShoppingCartOutlined } from '@ant-design/icons'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { CartProvider, useCart } from './context/CartContext'
 import { Icon } from './components/ui'
-import { Link, Redirect, navigate, useRoute } from './components/navigation'
+import UserAvatar from './components/UserAvatar'
+import { Link, Redirect, navigate, safeNext, useRoute, withNext } from './components/navigation'
 import { orderDetailId } from './services/orderNavigation'
 import AuthPage from './pages/AuthPage'
 import type { AuthView } from './pages/AuthPage'
@@ -237,7 +238,7 @@ function Application() {
   if (isPrivate && !session) {
     page = <Redirect to={`/login?next=${encodeURIComponent(path)}`} />
   } else if (session && isAuth && view !== 'reset-password') {
-    page = <Redirect to="/account" />
+    page = <Redirect to={safeNext(new URLSearchParams(location.search).get('next')) ?? '/account'} />
   } else if (isAuth) {
     page = <><LandingPage dialogOpen /><AuthPage key={route} view={view as AuthView} /></>
   } else if (path === '/') {
@@ -352,9 +353,8 @@ function Application() {
                   }}
                 >
                   <button className="account-menu-trigger" type="button" aria-label={`Menu tài khoản ${session.user.fullName}`}>
-                    <Avatar className="account-menu-avatar" size={42}>
-                      {session.user.fullName.trim().split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase() || 'U'}
-                    </Avatar>
+                    <UserAvatar className="account-menu-avatar" size={42} avatarUrl={session.user.avatarUrl}
+                      fallback={session.user.fullName.trim().split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase() || 'U'}/>
                     <span className="account-menu-identity">
                       <strong>{session.user.fullName}</strong>
                       <small>{session.user.roles.includes('ADMIN') ? 'Quản trị viên' : 'Khách hàng'}</small>
@@ -364,8 +364,8 @@ function Application() {
                 </Dropdown>
               ) : (
                 <>
-                  <Link href="/login" className={path === '/login' ? 'active' : ''}>Đăng nhập</Link>
-                  <Link href="/register" className={path === '/register' ? 'active' : ''}>Tạo tài khoản</Link>
+                  <Link href={withNext('/login', route)} className={path === '/login' ? 'active' : ''}>Đăng nhập</Link>
+                  <Link href={withNext('/register', route)} className={path === '/register' ? 'active' : ''}>Tạo tài khoản</Link>
                 </>
               )}
             </nav>

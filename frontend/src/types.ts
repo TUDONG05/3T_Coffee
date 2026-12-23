@@ -6,6 +6,7 @@ export interface UserInfo {
   deliveryAddress: string | null
   roles: string[]
   passwordLoginEnabled: boolean
+  avatarUrl?: string | null
 }
 
 export interface Session {

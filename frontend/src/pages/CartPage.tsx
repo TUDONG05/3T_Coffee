@@ -56,7 +56,7 @@ export default function CartPage() {
 
   return <main id="main-content" className="cart-page">
     <h1 id="page-title" className="sr-only" tabIndex={-1}>Giỏ hàng</h1>
-    {error && <Notice>{error} <Button type="link" onClick={() => location.reload()}>Tải lại giỏ hàng</Button></Notice>}
+    {error && <Notice persist>{error} <Button type="link" onClick={() => location.reload()}>Tải lại giỏ hàng</Button></Notice>}
     {!session ? <div className="cart-empty"><p>Đăng nhập để xem giỏ hàng đã lưu của bạn.</p><Link href="/login?next=/cart" className="cart-continue">Đăng nhập</Link></div> : loading ? <div className="cart-empty" role="status"><Spin/><p>Đang tải giỏ hàng…</p></div> : items.length === 0 && !error ? <div className="cart-empty">
       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Giỏ hàng của bạn đang trống"/>
       <Link href="/menu" className="cart-continue"><ArrowLeftOutlined/> Tiếp tục mua sắm</Link>

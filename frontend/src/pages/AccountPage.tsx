@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Avatar, Button, Spin } from 'antd'
+import type { ChangeEvent, FormEvent } from 'react'
+import { Button, Spin } from 'antd'
 import { Field, Icon, Notice, SubmitButton, TextAreaField, getError } from '../components/ui'
 import { Link } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
 import type { UserInfo } from '../types'
 import { profileValues, validateProfile } from '../services/profile'
+import { isUploadedAvatar, prepareAvatar, validateAvatarFile } from '../services/avatar'
+import UserAvatar from '../components/UserAvatar'
 
 export default function AccountPage({ password = false }: { password?: boolean }) {
   const { session, api, updateUser, getGeneration } = useAuth()
   const active = useRef(true)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [pending, setPending] = useState(false)
+  const [avatarPending, setAvatarPending] = useState(false)
+  const avatarInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(!password)
@@ -53,6 +57,36 @@ export default function AccountPage({ password = false }: { password?: boolean }
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [api, password, attempt, updateUser])
+
+  async function changeAvatar(task: () => Promise<UserInfo>, message: string) {
+    setAvatarPending(true); setError(''); setSuccess('')
+    const generation = getGeneration()
+    try {
+      const user = await task()
+      if (!active.current || generation !== getGeneration()) return
+      updateUser(user)
+      setSuccess(message)
+    } catch (failure) { if (active.current && generation === getGeneration()) setError(getError(failure)) }
+    finally { if (active.current) setAvatarPending(false) }
+  }
+
+  async function chooseAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || avatarPending) return
+    const invalid = validateAvatarFile(file)
+    if (invalid) { setError(invalid); setSuccess(''); return }
+    await changeAvatar(async () => {
+      const form = new FormData()
+      form.append('file', await prepareAvatar(file), 'avatar.jpg')
+      return api.request<UserInfo>('/users/me/avatar', { method: 'PUT', body: form })
+    }, 'Đã cập nhật ảnh đại diện.')
+  }
+
+  async function removeAvatar() {
+    if (avatarPending) return
+    await changeAvatar(() => api.request<UserInfo>('/users/me/avatar', { method: 'DELETE' }), 'Đã xóa ảnh đại diện.')
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,14 +134,24 @@ export default function AccountPage({ password = false }: { password?: boolean }
 
       {error && <Notice>{error}</Notice>}
       {success && <Notice kind="success">{success}</Notice>}
-      {password && session?.user.passwordLoginEnabled === false ? <Notice kind="info">Tài khoản này đăng nhập bằng Google. Bạn quản lý mật khẩu và khôi phục tài khoản tại <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">Tài khoản Google</a>.</Notice> : loading ? <div className="loading-state" role="status"><Spin/>Đang tải thông tin…</div> : <form onSubmit={submit}>
+      {password && session?.user.passwordLoginEnabled === false ? <Notice kind="info" persist>Tài khoản này đăng nhập bằng Google. Bạn quản lý mật khẩu và khôi phục tài khoản tại <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">Tài khoản Google</a>.</Notice> : loading ? <div className="loading-state" role="status"><Spin/>Đang tải thông tin…</div> : <form onSubmit={submit}>
         <fieldset disabled={pending}>
           {password ? <>
             <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required maxLength={64} icon="lock" value={passwords.currentPassword} onChange={(e) => setPasswords((prev) => ({ ...prev, currentPassword: e.target.value }))}/>
             <Field label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={64} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,64}" title="8–64 ký tự, có ít nhất một chữ cái và một chữ số" icon="lock" value={passwords.newPassword} onChange={(e) => setPasswords((prev) => ({ ...prev, newPassword: e.target.value }))}/>
             <Field label="Xác nhận mật khẩu mới" name="confirmation" type="password" autoComplete="new-password" required maxLength={64} icon="lock" value={passwords.confirmation} onChange={(e) => setPasswords((prev) => ({ ...prev, confirmation: e.target.value }))}/>
           </> : <>
-            <div className="profile-identity"><Avatar size={62}>{session?.user.fullName.trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase() || 'T'}</Avatar><div><strong>{session?.user.fullName}</strong></div></div>
+            <div className="profile-identity">
+              <UserAvatar size={62} avatarUrl={session?.user.avatarUrl} fallback={session?.user.fullName.trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase() || 'T'}/>
+              <div>
+                <strong>{session?.user.fullName}</strong>
+                <div className="avatar-actions">
+                  <Button size="small" loading={avatarPending} disabled={pending} onClick={() => avatarInput.current?.click()}>Đổi ảnh</Button>
+                  {isUploadedAvatar(session?.user.avatarUrl) && <Button size="small" type="text" danger disabled={avatarPending || pending} onClick={() => void removeAvatar()}>Xóa ảnh</Button>}
+                  <input ref={avatarInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(event) => void chooseAvatar(event)}/>
+                </div>
+              </div>
+            </div>
             <Field label="Họ và tên" name="fullName" autoComplete="name" required maxLength={150} value={profile.fullName} error={touched.fullName ? fieldErrors.fullName : undefined} onBlur={() => setTouched(previous => ({ ...previous, fullName: true }))} onChange={(event) => changeProfile('fullName', event.target.value)}/>
             <Field label="Địa chỉ email" name="email" type="email" value={session?.user.email ?? ''} readOnly icon="mail"/>
             <Field label="Số điện thoại" name="phone" type="tel" autoComplete="tel" maxLength={30} value={profile.phone} error={touched.phone ? fieldErrors.phone : undefined} onBlur={() => setTouched(previous => ({ ...previous, phone: true }))} onChange={(event) => changeProfile('phone', event.target.value)} placeholder="Thêm số điện thoại của bạn"/>

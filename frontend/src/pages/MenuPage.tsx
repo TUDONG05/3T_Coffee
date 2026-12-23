@@ -156,12 +156,12 @@ export default function MenuPage() {
           </div>
         </form>
 
-        {categoryError && <Notice kind="error">{categoryError} <Button type="link" disabled={categoriesLoading} onClick={() => setCategoryAttempt(value => value + 1)}>Thử lại danh mục</Button></Notice>}
+        {categoryError && <Notice kind="error" persist>{categoryError} <Button type="link" disabled={categoriesLoading} onClick={() => setCategoryAttempt(value => value + 1)}>Thử lại danh mục</Button></Notice>}
 
         {/* Error Alert */}
         {error && (
           <div className="menu-error">
-            <Notice kind="error">{error} <Button type="link" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></Notice>
+            <Notice kind="error" persist>{error} <Button type="link" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></Notice>
           </div>
         )}
 

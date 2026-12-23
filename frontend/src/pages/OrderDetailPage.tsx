@@ -30,7 +30,7 @@ export default function OrderDetailPage({ orderId }: { orderId: number }) {
     </div>
     {actions.error && <Notice>{actions.error}</Notice>}
     {actions.success && <Notice kind="success">{actions.success}</Notice>}
-    {error && <Notice>{order ? 'Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu đã tải gần nhất.' : message}
+    {error && <Notice persist>{order ? 'Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu đã tải gần nhất.' : message}
       {status !== 403 && status !== 404 && <Button type="link" onClick={refresh}>Thử lại</Button>}</Notice>}
     {loading ? <div className="orders-loading" role="status"><Spin/><p>Đang tải chi tiết đơn hàng…</p></div>
       : order ? <>
@@ -38,7 +38,7 @@ export default function OrderDetailPage({ orderId }: { orderId: number }) {
         <OrderHistoryCard key={order.id} order={order} expanded
         onPay={actions.openPayment} paymentLoading={actions.paymentLoading === order.id}
         paymentDisabled={actions.disabled || !!error} onCancel={actions.cancelOrder} cancelling={actions.cancelling === order.id}/>
-      </> : !error && <Notice>Không tìm thấy đơn hàng.</Notice>}
+      </> : !error && <Notice persist>Không tìm thấy đơn hàng.</Notice>}
     <OrderPaymentModal actions={actions}/>
   </section>
 }

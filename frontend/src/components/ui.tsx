@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Alert, Button, Form, Input } from 'antd'
 import type { InputProps } from 'antd'
@@ -43,7 +43,17 @@ export function TextAreaField({ label, hint, ...props }: TextAreaProps & { label
   </Form.Item></div>
 }
 
-export function Notice({ children, kind = 'error' }: { children: ReactNode, kind?: 'error' | 'success' | 'info' }) {
+/** Transient message: hides itself after a few seconds unless `persist` is set (for states the user must act on). */
+export function Notice({ children, kind = 'error', persist = false }: { children: ReactNode, kind?: 'error' | 'success' | 'info', persist?: boolean }) {
+  const [visible, setVisible] = useState(true)
+  const hideAfter = persist ? 0 : kind === 'error' ? 8000 : 5000
+  useEffect(() => {
+    setVisible(true)
+    if (!hideAfter) return
+    const timer = window.setTimeout(() => setVisible(false), hideAfter)
+    return () => window.clearTimeout(timer)
+  }, [children, hideAfter])
+  if (!visible) return null
   return <Alert className="app-notice" type={kind} showIcon title={children} role={kind === 'error' ? 'alert' : 'status'}/>
 }
 
