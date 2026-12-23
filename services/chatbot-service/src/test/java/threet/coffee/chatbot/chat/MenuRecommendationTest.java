@@ -43,6 +43,30 @@ class MenuRecommendationTest {
         assertThat(changed.acceptsCategory("ca-phe")).isFalse();
         assertThat(changed.select(List.of(p(1,25000),p(2,10000)),List.of())).hasSize(1);
     }
+    @Test void abbreviatedNegationAndSingleItemBudgetAfterAScopeQuestionDoNotAskAgain() {
+        var history = List.of(new ChatDtos.Message("user","Gợi ý 2 món nước uống"),
+                new ChatDtos.Message("assistant","Bạn muốn giới hạn ngân sách cho mỗi món hay tổng?"));
+        var followUp = MenuRecommendation.parse("1 món nước uống , ko quá 50k", history);
+        assertThat(followUp.clarification()).isNull();
+        assertThat(followUp.acceptsPrice(p(1,50000))).isTrue();
+        assertThat(followUp.acceptsPrice(p(2,50001))).isFalse();
+        assertThat(parse("Gợi ý 1 món 50k").clarification()).isNull();
+    }
+    @ParameterizedTest @ValueSource(strings={"goi y 1 mon ko qua 50k", "gợi ý 1món hok quá 50k", "gợi ý 1 món <50k", "gợi ý 1 món max 50k", "gợi ý 1 cf khg quá 50k", "gợi ý 1 ts dưới 0,05tr", "gợi ý 1 món <=50k"})
+    void commonShorthandIsUnderstood(String text) {
+        var request = parse(text);
+        assertThat(request.active()).isTrue();
+        assertThat(request.clarification()).isNull();
+        assertThat(request.acceptsPrice(p(1,49000))).isTrue();
+        assertThat(request.acceptsPrice(p(2,60000))).isFalse();
+    }
+    @Test void shorthandCategoriesAndDrinkWordingFilterProducts() {
+        assertThat(parse("gợi ý 1 cf ko quá 50k").acceptsCategory("Cà Phê")).isTrue();
+        assertThat(parse("gợi ý 1 cf ko quá 50k").acceptsCategory("Trà")).isFalse();
+        assertThat(parse("gợi ý 1 ts").acceptsCategory("Trà Sữa")).isTrue();
+        assertThat(parse("gợi ý 1 món nước uống ko quá 50k").acceptsCategory("Đồ Ăn")).isFalse();
+        assertThat(parse("gợi ý 1 món ko lấy đồ ăn").acceptsCategory("Đồ Ăn")).isFalse();
+    }
     @ParameterizedTest @ValueSource(strings={"Gợi ý 2 món 40k", "Gợi ý 2 món dưới 40k", "Gợi ý 4 món", "Gợi ý 0 món", "Gợi ý 1 món dưới -10k", "Gợi ý 1 món dưới 10..000đ", "Gợi ý 1 món dưới 999999999999999999999k"})
     void unsupportedOrAmbiguousConstraintsAskRatherThanSilentlyIgnore(String text) {
         assertThat(parse(text).clarification()).isNotBlank();
