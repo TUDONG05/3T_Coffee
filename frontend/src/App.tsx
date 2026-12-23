@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Badge, Button, Dropdown, Spin } from 'antd'
 import { ShoppingCartOutlined } from '@ant-design/icons'
@@ -218,6 +218,8 @@ function Application() {
   const isPrivate = path.startsWith('/account') || path.startsWith('/admin') || path === '/oder' || detailOrderId !== null
   const view = path.slice(1)
   const isAuth = ['login', 'register', 'forgot-password', 'reset-password'].includes(view)
+  const backdropPath = useRef('/')
+  if (!isAuth) backdropPath.current = path
 
   useEffect(() => {
     if (isCartOpen) {
@@ -265,7 +267,12 @@ function Application() {
   } else if (session && isAuth && view !== 'reset-password') {
     page = <Redirect to={safeNext(new URLSearchParams(location.search).get('next')) ?? '/account'} />
   } else if (isAuth) {
-    page = <><LandingPage dialogOpen /><AuthPage key={route} view={view as AuthView} /></>
+    const back = backdropPath.current
+    const backdrop = back === '/menu' ? <MenuPage />
+      : back === '/cart' ? <CartPage />
+      : /^\/products\/[1-9]\d*$/.test(back) ? <ProductDetailPage key={back} id={Number(back.split('/')[2])}/>
+      : <LandingPage dialogOpen />
+    page = <>{backdrop}<AuthPage key={route} view={view as AuthView} /></>
   } else if (path === '/') {
     page = <LandingPage />
   } else if (path === '/menu') {
