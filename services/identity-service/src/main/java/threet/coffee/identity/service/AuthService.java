@@ -116,8 +116,7 @@ public class AuthService {
     TokenResponse issueTokens(User user) {
         String accessToken = jwtService.issueAccessToken(user);
         String refreshToken = tokenService.issue(user);
-        UserInfo info = new UserInfo(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getDeliveryAddress(),
-                List.of(user.getRole().name()), user.getGoogleSub() == null);
+        UserInfo info = UserInfo.of(user);
         return new TokenResponse(accessToken, refreshToken, jwtService.accessTtlSeconds(), info);
     }
 

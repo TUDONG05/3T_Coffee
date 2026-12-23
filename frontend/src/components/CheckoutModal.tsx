@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Alert,
   Button,
   Divider,
   Form,
@@ -21,7 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import type { CartItem, Order } from '../types'
-import { getError } from './ui'
+import { Notice, getError } from './ui'
 import { notifyOrderCreated } from '../services/orders'
 import { prepareCheckoutSubmission } from '../services/checkout'
 import type { CheckoutSubmission } from '../services/checkout'
@@ -143,7 +142,7 @@ export default function CheckoutModal({
   const content = (
     <>
       {error && (
-        <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+        <Notice>{error}</Notice>
       )}
 
       <Form

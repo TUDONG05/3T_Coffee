@@ -4,10 +4,9 @@ import { Button, Modal, Tabs } from 'antd'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 import { Field, Icon, Notice, SubmitButton, getError } from '../components/ui'
-import { Link, navigate } from '../components/navigation'
+import { Link, navigate, safeNext, withNext } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
 import { isSession } from '../services/api'
-import { orderDetailId } from '../services/orderNavigation'
 import RegistrationPage from './RegistrationPage'
 import ForgotPasswordPage from './ForgotPasswordPage'
 
@@ -42,7 +41,7 @@ function PasswordAuthPage({ view }: { view: Exclude<AuthView, 'register'> }) {
     if (!isSession(response)) throw new Error('Không thể đọc thông tin đăng nhập từ máy chủ. Vui lòng thử lại.')
     saveSession(response)
     const next = new URLSearchParams(location.search).get('next')
-    navigate(next && (['/cart', '/account', '/oder', '/account/password', '/admin', '/admin/orders', '/admin/products', '/admin/categories', '/admin/customers', '/admin/knowledge'].includes(next) || orderDetailId(next) !== null || /^\/products\/[1-9]\d*$/.test(next)) ? next : '/account', true)
+    navigate(safeNext(next) ?? '/account', true)
     return true
   }
 
@@ -92,7 +91,7 @@ function PasswordAuthPage({ view }: { view: Exclude<AuthView, 'register'> }) {
     <section className="auth-form-panel">
       <div className="auth-form-inner">
         {info.description && <p className="page-description">{info.description}</p>}
-        {view === 'login' ? <Tabs className="account-auth-tabs" activeKey={view} onChange={(key) => navigate(`/${key}`)} items={[{ key: 'login', label: 'Đăng nhập' }, { key: 'register', label: 'Đăng ký' }]}/> : <Link className="back-link" href="/login"><span aria-hidden="true">←</span> Quay lại đăng nhập</Link>}
+        {view === 'login' ? <Tabs className="account-auth-tabs" activeKey={view} onChange={(key) => navigate(withNext(`/${key}`))} items={[{ key: 'login', label: 'Đăng nhập' }, { key: 'register', label: 'Đăng ký' }]}/> : <Link className="back-link" href="/login"><span aria-hidden="true">←</span> Quay lại đăng nhập</Link>}
         {view === 'login' && query.has('changed') && <Notice kind="success">Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.</Notice>}
         {view === 'login' && query.has('logout') && <Notice kind="info">{query.get('logout') === 'local' ? 'Đã đăng xuất trên trình duyệt này. Máy chủ chưa xác nhận thu hồi phiên do mất kết nối.' : 'Bạn đã đăng xuất. Hẹn gặp lại!'}</Notice>}
         {error && <Notice>{error}</Notice>}

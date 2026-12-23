@@ -12,7 +12,7 @@ import {
   shouldPollPayment,
 } from '../services/payment'
 import type { Order, PaymentInfo, PaymentTransaction } from '../types'
-import { getError } from './ui'
+import { Notice, getError } from './ui'
 
 const { Text } = Typography
 
@@ -247,7 +247,7 @@ export default function VietQRModal({
           )}
 
           {error && (
-            <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+            <Notice>{error}</Notice>
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 20 }}>

@@ -4,7 +4,7 @@ import { Button, Modal, Tabs } from 'antd'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 import { Field, Notice, SubmitButton, getError } from '../components/ui'
-import { navigate } from '../components/navigation'
+import { navigate, safeNext, withNext } from '../components/navigation'
 import { useAuth } from '../context/AuthContext'
 import { isSession } from '../services/api'
 import './registration.css'
@@ -69,7 +69,7 @@ export default function RegistrationPage() {
     if (!isSession(response)) throw new Error('Không thể đọc thông tin đăng nhập từ máy chủ. Vui lòng thử lại.')
     saveSession(response)
     const next = new URLSearchParams(location.search).get('next')
-    navigate(next && ['/account', '/account/password', '/admin/customers'].includes(next) ? next : '/account', true)
+    navigate(safeNext(next) ?? '/account', true)
     return true
   }
 
@@ -160,7 +160,7 @@ export default function RegistrationPage() {
     title={<h1 id="page-title" className="sr-only" tabIndex={-1}>Đăng ký tài khoản</h1>}
     onCancel={() => { if (!busy.current) navigate('/') }} closable={!pending} keyboard={!pending} mask={{ closable: !pending }} destroyOnHidden>
     <section className="auth-layout" aria-label="Đăng ký tài khoản"><section className="auth-form-panel registration-panel"><div className="auth-form-inner">
-      <Tabs className="account-auth-tabs" activeKey="register" onChange={(key) => { if (!busy.current) navigate(`/${key}`) }} items={[{ key: 'login', label: 'Đăng nhập', disabled: pending }, { key: 'register', label: 'Đăng ký' }]}/>
+      <Tabs className="account-auth-tabs" activeKey="register" onChange={(key) => { if (!busy.current) navigate(withNext(`/${key}`)) }} items={[{ key: 'login', label: 'Đăng nhập', disabled: pending }, { key: 'register', label: 'Đăng ký' }]}/>
       <ol className="registration-steps" aria-label="Các bước đăng ký">
         <li className={!registration ? 'current' : 'complete'} aria-current={!registration ? 'step' : undefined}><span aria-hidden="true">1</span>Thông tin tài khoản</li>
         <li className={registration ? 'current' : ''} aria-current={registration ? 'step' : undefined}><span aria-hidden="true">2</span>Xác thực email</li>

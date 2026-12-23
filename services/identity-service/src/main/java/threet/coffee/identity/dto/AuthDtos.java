@@ -95,7 +95,22 @@ public final class AuthDtos {
     }
 
     public record UserInfo(long id, String email, String fullName, String phone, String deliveryAddress,
-                           java.util.List<String> roles, boolean passwordLoginEnabled) {
+                           java.util.List<String> roles, boolean passwordLoginEnabled, String avatarUrl) {
+
+        public static UserInfo of(threet.coffee.identity.entity.User user) {
+            return new UserInfo(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(),
+                    user.getDeliveryAddress(), java.util.List.of(user.getRole().name()), user.getGoogleSub() == null,
+                    avatarUrl(user));
+        }
+
+        /** An uploaded photo wins; otherwise the Google profile picture (if any) is the default. */
+        private static String avatarUrl(threet.coffee.identity.entity.User user) {
+            if (user.getAvatarUpdatedAt() != null) {
+                long version = user.getAvatarUpdatedAt().toInstant(java.time.ZoneOffset.UTC).toEpochMilli();
+                return "/api/users/me/avatar?v=" + version;
+            }
+            return user.getGooglePictureUrl();
+        }
     }
 
     public record TokenResponse(String accessToken, String refreshToken, long expiresIn, UserInfo user) {

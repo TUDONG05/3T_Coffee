@@ -65,7 +65,7 @@ export default function OrdersPage() {
       </div>
       <Button onClick={refresh} disabled={loading} icon={<ReloadOutlined/>}>Làm mới</Button>
     </form>
-    {error && <Notice>{error} <Button type="link" onClick={refresh}>Thử lại</Button></Notice>}
+    {error && <Notice persist>{error} <Button type="link" onClick={refresh}>Thử lại</Button></Notice>}
     {actions.error && <Notice>{actions.error}</Notice>}
     {actions.success && <Notice kind="success">{actions.success}</Notice>}
     {loading ? (

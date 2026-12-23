@@ -3,7 +3,7 @@ import { Alert, Button, Descriptions, Empty, Form, Input, Modal, Popconfirm, Spi
 import type { TableColumnsType } from 'antd'
 import { DeleteOutlined, DownloadOutlined, EyeOutlined, FileTextOutlined, ReloadOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons'
 import { useAuth } from '../context/AuthContext'
-import { getError } from '../components/ui'
+import { Notice, getError } from '../components/ui'
 import { ApiError } from '../services/api'
 import type { ChatReply } from '../services/chatConversation'
 import { formatChatAnswer } from '../services/chatFormatting'
@@ -201,8 +201,8 @@ export default function AdminKnowledgePage() {
   ]
   return <section className="knowledge-page" aria-labelledby="page-title">
     <h1 id="page-title" className="sr-only" tabIndex={-1}>Tài liệu tri thức RAG</h1>
-    {notice && <Alert type="success" showIcon title={notice} closable onClose={() => setNotice('')}/>}
-    {error && <Alert type="error" showIcon title={error}/>}
+    {notice && <Notice kind="success">{notice}</Notice>}
+    {error && <Notice>{error}</Notice>}
     {configError && <Alert type="warning" showIcon title={`Chưa đọc được cấu hình xử lý: ${configError}`}/>}
     {config && (!config.embeddingConfigured || !config.vectorStoreConfigured) && <Alert type="warning" showIcon title="Chưa đủ cấu hình xử lý RAG" description="Tài liệu vẫn được lưu khi tải lên. Cần cấu hình Gemini và Qdrant trên máy chủ, sau đó chọn lập chỉ mục lại cho tài liệu bị lỗi."/>}
     <div className="content-card knowledge-card">
@@ -217,7 +217,7 @@ export default function AdminKnowledgePage() {
       {config && <div className="knowledge-config"><Tag color={config.embeddingConfigured ? 'success' : 'warning'}>Gemini: {config.embeddingConfigured ? config.embeddingModel : 'Chưa cấu hình'}</Tag><Tag color={config.vectorStoreConfigured ? 'success' : 'warning'}>Qdrant: {config.vectorStoreConfigured ? 'Đã cấu hình' : 'Chưa cấu hình'}</Tag>{config.embeddingConfigured && <span>{config.dimensions} chiều</span>}</div>}
     </div>
     <Modal open={uploadOpen} title="Tải tài liệu tri thức" onCancel={() => { if (!saving) setUploadOpen(false) }} onOk={() => void save()} okText={saving ? 'Đang tải lên…' : files.some(entry => entry.status === 'failed') ? 'Thử lại tệp lỗi' : 'Tải lên và lập chỉ mục'} okButtonProps={{ disabled: !files.some(entry => ['waiting', 'failed'].includes(entry.status)) }} cancelText={files.some(entry => entry.status === 'uploaded') ? 'Đóng' : 'Hủy'} confirmLoading={saving} closable={!saving} keyboard={!saving} mask={{ closable: !saving }} destroyOnHidden>
-      {formError && <Alert type="error" showIcon title={formError}/>}
+      {formError && <Notice>{formError}</Notice>}
       <Form layout="vertical" className="knowledge-form">
         <Form.Item label="Tài liệu" required extra="Chọn tối đa 20 tệp PDF, DOCX, TXT hoặc Markdown (.md), mỗi tệp tối đa 10 MB. PDF cần có văn bản có thể chọn/copy.">
           <input ref={fileInput} id="knowledge-file" type="file" multiple accept=".pdf,.docx,.txt,.md" onChange={event => chooseFiles(event.target.files)} disabled={saving} aria-label="Chọn nhiều tài liệu tri thức"/>
@@ -249,7 +249,7 @@ export default function AdminKnowledgePage() {
         <Input.TextArea id="knowledge-question" value={question} onChange={event => { setQuestion(event.target.value); setReply(null) }} disabled={retrievalLoading} maxLength={2000} rows={3} placeholder="Ví dụ: Chính sách đổi trả sản phẩm của quán là gì?"/>
         <Button htmlType="submit" type="primary" loading={retrievalLoading} disabled={!question.trim()}>Thử chatbot</Button>
       </form>
-      {retrievalError && <Alert type="error" showIcon title={retrievalError}/>}
+      {retrievalError && <Notice>{retrievalError}</Notice>}
       {reply && <div aria-live="polite">
         <h2 className="knowledge-subheading">Câu trả lời chatbot</h2>
         <div className="knowledge-chat-answer">{formatChatAnswer(reply.answer)}</div>

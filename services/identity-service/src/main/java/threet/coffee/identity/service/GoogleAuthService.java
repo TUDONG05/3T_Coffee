@@ -82,6 +82,10 @@ public class GoogleAuthService {
             user.setEmail(identity.email());
             users.saveAndFlush(user);
         }
+        if (!java.util.Objects.equals(user.getGooglePictureUrl(), identity.picture())) {
+            user.setGooglePictureUrl(identity.picture());
+            users.save(user);
+        }
         challenge.setUsedAt(now);
         challenges.save(challenge);
         return auth.issueTokens(user);

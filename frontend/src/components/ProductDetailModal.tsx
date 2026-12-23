@@ -161,7 +161,7 @@ export default function ProductDetailModal({ productId, onClose, onOrderNow, sta
         </div>
       ) : error ? (
         <div style={{ padding: 20 }}>
-          <Notice kind="error">{error}</Notice>
+          <Notice kind="error" persist>{error}</Notice>
         </div>
       ) : !product ? (
         <Empty description="Không tìm thấy thông tin sản phẩm" />

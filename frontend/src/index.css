@@ -1725,3 +1725,10 @@ h2 {
   .coffee-intro { margin-left:48px; margin-right:48px; }
   .global-notice { width:calc(100% - 96px); }
 }
+
+.avatar-actions {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:4px;
+}

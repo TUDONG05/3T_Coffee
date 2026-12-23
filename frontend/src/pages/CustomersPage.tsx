@@ -103,7 +103,7 @@ export default function CustomersPage() {
         <Input id="customer-search" value={search} prefix={<SearchOutlined/>} allowClear onChange={(event) => { setSearch(event.target.value); if (!event.target.value) { setQuery(''); setPage(0) } }} placeholder="Tìm theo họ tên hoặc email…" maxLength={150}/>
         <Button loading={loading} icon={<ReloadOutlined/>} onClick={() => setVersion((value) => value + 1)}>Làm mới</Button>
       </form>
-      {error ? <div className="table-message"><Notice>{error}</Notice><Button onClick={() => setVersion((value) => value + 1)}>Thử lại</Button></div> : <Table<Account>
+      {error ? <div className="table-message"><Notice persist>{error}</Notice><Button onClick={() => setVersion((value) => value + 1)}>Thử lại</Button></div> : <Table<Account>
         className="customers-table"
         rowKey="id"
         columns={columns}
