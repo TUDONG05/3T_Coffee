@@ -188,39 +188,12 @@ jobs:
           overwrite: true
           compression-level: 0
           retention-days: 14
-      - name: Record tested images and stop runner containers
+      - name: Stop runner containers
         run: |
           set -euo pipefail
           docker ps --filter label=com.docker.compose.project=threet-coffee --format '{{.Image}}' | sort -u > "$RUNNER_TEMP/tested-images.txt"
           test -s "$RUNNER_TEMP/tested-images.txt"
           RELEASE_TAG="$GITHUB_SHA" docker compose -p threet-coffee --env-file "$RUNNER_TEMP/coffee-ci/.env" -f compose.yml -f compose.prod.yml stop
-      - name: Scan tested container images for vulnerabilities
-        continue-on-error: true
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          archive=trivy_0.77.0_Linux-64bit.tar.gz
-          mkdir -p "$RUNNER_TEMP/image-audit"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/$archive"
-          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $RUNNER_TEMP/$archive" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" trivy
-          failed=0
-          while IFS= read -r image; do
-            report="${image//[^a-zA-Z0-9_.-]/_}"
-            if ! "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --format json --exit-code 0 --timeout 5m --output "$RUNNER_TEMP/image-audit/$report.json" "$image"; then
-              failed=1
-            fi
-          done < "$RUNNER_TEMP/tested-images.txt"
-          exit "$failed"
-      - name: Upload container vulnerability reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: container-vulnerability-reports
-          path: ${{ runner.temp }}/image-audit/
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 7
       - name: Collect logs on integration failure
         if: failure()
         run: |

@@ -1,0 +1,68 @@
+name: Security scan
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan base images and dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: develop
+          persist-credentials: false
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          archive=trivy_0.77.0_Linux-64bit.tar.gz
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/$archive"
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" trivy
+      - name: Scan base images
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/audit"
+          # Images the stack runs on; the service images only add the application jar on top of the first one.
+          for image in eclipse-temurin:21-jre-alpine nginx:1.28-alpine mysql:8.4 qdrant/qdrant:v1.15.5; do
+            report="${image//[^a-zA-Z0-9_.-]/_}"
+            "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --timeout 10m \
+              --format json --output "$RUNNER_TEMP/audit/image-$report.json" "$image"
+          done
+      - name: Scan Maven and npm dependencies
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --timeout 10m \
+            --format json --output "$RUNNER_TEMP/audit/dependencies.json" .
+      - name: Summarize findings
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo '### Vulnerability scan (HIGH and CRITICAL)'
+            echo
+            for report in "$RUNNER_TEMP"/audit/*.json; do
+              [[ -f "$report" ]] || continue
+              count="$(grep -o '"VulnerabilityID"' "$report" | wc -l)"
+              echo "- $(basename "$report" .json): $count"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload vulnerability reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulnerability-reports
+          path: ${{ runner.temp }}/audit/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
