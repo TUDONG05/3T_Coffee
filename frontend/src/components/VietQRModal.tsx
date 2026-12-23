@@ -113,9 +113,14 @@ export default function VietQRModal({
 
     const pollOnce = async () => {
       try {
-        const tx = await api.request<PaymentTransaction>(`/payments/transaction/${encodeURIComponent(txCode)}`)
+        // Reconcile against payOS, not just the local DB: the webhook cannot reach
+        // local/dev setups, and this also covers a delayed or missed webhook.
+        const resp = await api.request<PaymentSyncApiResponse>(
+          `/payments/transaction/${encodeURIComponent(txCode)}/sync`,
+          { method: 'POST' }
+        )
         if (cancelled || expectedGen !== getGeneration()) return
-        setLivePayment((prev) => (prev ? toPaymentInfo(tx, prev) : prev))
+        setLivePayment((prev) => (prev ? toPaymentInfo(resp.transaction, prev) : prev))
       } catch {
         // Silent background poll; user has manual Sync button for explicit feedback
       }
