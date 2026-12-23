@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Modal, QRCode, Result, Space, Spin, Tag, Typography, message } from 'antd'
-import { ExportOutlined, QrcodeOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons'
+import { ExportOutlined, QrcodeOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useAuth } from '../context/AuthContext'
 import { ApiError } from '../services/api'
 import {
@@ -360,17 +360,6 @@ export default function VietQRModal({
                 style={{ background: 'var(--coffee)', borderColor: 'var(--coffee)', height: 46, fontWeight: 600 }}
               >
                 Tạo lại mã QR mới
-              </Button>
-            ) : !isCancelled ? (
-              <Button
-                type="primary"
-                size="large"
-                icon={<SyncOutlined spin={checking} />}
-                loading={checking}
-                onClick={handleSyncNow}
-                style={{ background: 'var(--coffee)', borderColor: 'var(--coffee)', height: 46, fontWeight: 600 }}
-              >
-                Tôi đã chuyển khoản — Kiểm tra ngay
               </Button>
             ) : null}
 
