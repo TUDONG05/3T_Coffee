@@ -1786,7 +1786,7 @@ h2 {
 }
 
 /* Collapsible side navigation (desktop): the collapsed bar keeps only the icons. */
-.sidebar-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; margin-top:auto; margin-bottom:0; padding:8px 14px; border:0; border-radius:7px; background:transparent; color:#525252; font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
+.sidebar-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; margin:0 0 6px; padding:8px 14px; border:0; border-radius:7px; background:transparent; color:#525252; font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
 .sidebar-toggle:hover { background:#fafafa; color:var(--coffee); }
 .sidebar-toggle>svg { flex-shrink:0; transform:rotate(180deg); }
 @media (max-width:900px) {
@@ -1842,3 +1842,22 @@ h2 {
 /* "Còn hàng" switches are green: the brand red reads as a warning. */
 .ant-switch.ant-switch-checked,
 .ant-switch.ant-switch-checked:hover:not(.ant-switch-disabled) { background:#2e9e5b; }
+
+/* Narrow screens: the toggle expands the icon rail into a labelled panel that floats over the content. */
+@media (max-width:900px) {
+  .sidebar-toggle { display:flex; justify-content:center; padding:8px 0; min-height:44px; }
+  .sidebar-toggle>svg { transform:none; }
+  .rail-open .sidebar-toggle>svg { transform:rotate(180deg); }
+  .rail-open .sidebar-toggle { justify-content:flex-start; padding:8px 14px; }
+  .rail-open .sidebar-toggle .nav-label { display:inline; }
+  .rail-open .account-sidebar { position:fixed; top:0; bottom:0; left:0; z-index:60; width:min(260px, 82vw); padding:12px; background:#fff; border-right:1px solid var(--border); box-shadow:0 0 0 100vmax #0006, 8px 0 24px #0002; overflow-y:auto; }
+  .rail-open .account-nav { padding:0; }
+  .rail-open .account-nav a { justify-content:flex-start; padding:12px 14px; gap:10px; }
+  .rail-open .account-nav .nav-label { display:inline; }
+}
+
+/* The toggle and menu stay in view while a long page scrolls. */
+.sidebar-sticky { position:sticky; top:12px; display:flex; flex-direction:column; }
+@media (max-width:900px) {
+  .sidebar-sticky { position:static; }
+}
