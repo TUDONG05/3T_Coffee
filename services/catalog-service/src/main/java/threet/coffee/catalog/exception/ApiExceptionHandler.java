@@ -22,6 +22,12 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason());
     }
 
+    /** Answered here so an oversized upload is a 413, not a 401 from Spring Security's error dispatch. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ProblemDetail handleUploadTooLarge() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, "Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 2 MB.");
+    }
+
     @ExceptionHandler(CatalogConflictException.class)
     ProblemDetail handleConflict(CatalogConflictException ex) {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());

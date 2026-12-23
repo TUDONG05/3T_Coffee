@@ -26,6 +26,7 @@ public class SecurityConfig {
                         // Public catalog viewing
                         .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/products/slug/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products/*/image").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reviews/product/**").permitAll()
 
                         // Customer / Authenticated actions

@@ -1,0 +1,7 @@
+CREATE TABLE product_images (
+    product_id   BIGINT NOT NULL PRIMARY KEY,
+    content_type VARCHAR(40) NOT NULL,
+    data         MEDIUMBLOB NOT NULL,
+    updated_at   DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_product_image_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
