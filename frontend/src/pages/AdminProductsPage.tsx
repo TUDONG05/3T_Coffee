@@ -31,7 +31,12 @@ export default function AdminProductsPage() {
   const [modalOpen, setModalOpen] = useState<boolean>(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [submitting, setSubmitting] = useState<boolean>(false)
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState<string>('')
+  const [imageError, setImageError] = useState<string>('')
+  const fileInput = useRef<HTMLInputElement>(null)
   const [form] = Form.useForm()
+  const watchedImageUrl = Form.useWatch('imageUrl', form) as string | undefined
 
   // Load categories once
   useLiveSearch(searchInput, searchQuery, setSearchQuery, setPage)
@@ -98,8 +103,27 @@ export default function AdminProductsPage() {
     ]
   }
 
+  function clearChosenImage() {
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+    setImageFile(null)
+    setImagePreview('')
+    setImageError('')
+    if (fileInput.current) fileInput.current.value = ''
+  }
+
+  function chooseImage(file: File | undefined) {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setImageError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.'); return }
+    if (file.size > 2 * 1024 * 1024) { setImageError('Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 2 MB.'); return }
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+    setImageError('')
+    setImageFile(file)
+    setImagePreview(URL.createObjectURL(file))
+  }
+
   function openCreateModal() {
     setEditingProduct(null)
+    clearChosenImage()
     form.resetFields()
     form.setFieldsValue({
       categoryId: categories[0]?.id,
@@ -112,6 +136,7 @@ export default function AdminProductsPage() {
 
   function openEditModal(record: Product) {
     setEditingProduct(record)
+    clearChosenImage()
     const cat = categories.find((c) => c.slug === record.categorySlug)
     form.setFieldsValue({
       categoryId: record.categoryId || cat?.id || categories[0]?.id,
@@ -133,20 +158,36 @@ export default function AdminProductsPage() {
       setError('')
       setSuccess('')
 
+      let productId: number
       if (editingProduct) {
         await api.request(`/products/${editingProduct.id}`, {
           method: 'PUT',
           body: values,
         })
+        productId = editingProduct.id
         setSuccess(`Đã cập nhật món "${values.name}".`)
       } else {
-        await api.request('/products', {
+        const created = await api.request<{ id: number }>('/products', {
           method: 'POST',
           body: values,
         })
+        productId = created.id
         setSuccess(`Đã thêm món mới "${values.name}".`)
       }
 
+      if (imageFile) {
+        // The product exists by now, so a failed upload must not look like a failed save.
+        try {
+          const upload = new FormData()
+          upload.append('file', imageFile)
+          await api.request(`/products/${productId}/image`, { method: 'PUT', body: upload })
+        } catch (uploadError: unknown) {
+          setSuccess('')
+          setError(`Đã lưu món "${values.name}" nhưng chưa tải được ảnh: ${getError(uploadError)}`)
+        }
+      }
+
+      clearChosenImage()
       setModalOpen(false)
       loadProducts()
     } catch (err: unknown) {
@@ -343,7 +384,7 @@ export default function AdminProductsPage() {
       <Modal
         open={modalOpen}
         title={editingProduct ? 'Chỉnh sửa món cà phê' : 'Thêm món cà phê mới'}
-        onCancel={() => setModalOpen(false)}
+        onCancel={() => { clearChosenImage(); setModalOpen(false) }}
         onOk={handleFormSubmit}
         confirmLoading={submitting}
         okText={editingProduct ? 'Lưu thay đổi' : 'Tạo món mới'}
@@ -393,9 +434,24 @@ export default function AdminProductsPage() {
             </Form.Item>
           </div>
 
+          <Form.Item label="Ảnh sản phẩm" validateStatus={imageError ? 'error' : undefined} help={imageError || 'JPG, PNG hoặc WebP, tối đa 2 MB.'}>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+              {imagePreview || watchedImageUrl
+                ? <img src={imagePreview || watchedImageUrl} alt="Ảnh sản phẩm" width={72} height={72}
+                    style={{ objectFit: 'cover', borderRadius: 8, border: '1px solid #eee' }} />
+                : <div aria-hidden="true" style={{ width: 72, height: 72, borderRadius: 8, border: '1px dashed #ccc', display: 'grid', placeItems: 'center', color: '#aaa', fontSize: 12 }}>Chưa có ảnh</div>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Button onClick={() => fileInput.current?.click()}>{imageFile ? 'Chọn ảnh khác' : 'Tải ảnh từ máy'}</Button>
+                {imageFile && <Button type="text" onClick={clearChosenImage}>Bỏ ảnh đã chọn</Button>}
+              </div>
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden
+                onChange={(event) => chooseImage(event.target.files?.[0])} />
+            </div>
+          </Form.Item>
+
           <Form.Item
             name="imageUrl"
-            label="Đường dẫn ảnh (URL)"
+            label="Hoặc dùng đường dẫn ảnh (URL)"
           >
             <Input placeholder="https://..." />
           </Form.Item>

@@ -18,6 +18,7 @@ import threet.coffee.catalog.exception.CatalogConflictException;
 import threet.coffee.catalog.exception.CategoryNotFoundException;
 import threet.coffee.catalog.exception.ProductNotFoundException;
 import threet.coffee.catalog.repository.CategoryRepository;
+import threet.coffee.catalog.repository.ProductImageRepository;
 import threet.coffee.catalog.repository.ProductRepository;
 import threet.coffee.catalog.repository.ReviewRepository;
 
@@ -32,11 +33,13 @@ public class CatalogService {
     private final CategoryRepository categoryRepo;
     private final ProductRepository productRepo;
     private final ReviewRepository reviewRepo;
+    private final ProductImageRepository imageRepo;
 
     private final OrderClient orderClient;
 
     public CatalogService(CategoryRepository categoryRepo, ProductRepository productRepo, ReviewRepository reviewRepo,
-                          OrderClient orderClient) {
+                          ProductImageRepository imageRepo, OrderClient orderClient) {
+        this.imageRepo = imageRepo;
         this.orderClient = orderClient;
         this.categoryRepo = categoryRepo;
         this.productRepo = productRepo;
@@ -234,6 +237,8 @@ public class CatalogService {
         p.setDescription(req.description());
         p.setPrice(req.price());
         p.setImageUrl(req.imageUrl());
+        // Pointing the product at some other URL leaves an unused uploaded image behind; drop it.
+        if (!ProductImageService.isStoredImageUrl(id, req.imageUrl())) imageRepo.deleteById(id);
         if (req.available() != null) {
             p.setAvailable(req.available());
         }
