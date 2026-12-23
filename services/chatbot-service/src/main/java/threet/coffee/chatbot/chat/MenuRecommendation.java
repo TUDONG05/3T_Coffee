@@ -64,7 +64,7 @@ final class MenuRecommendation {
                 kind = latestKind; exclusions.remove(kind);
                 if (Set.of("do an","combo").contains(kind)) drinks = false;
             }
-            if (Pattern.compile("\\b(do uong|drink|beverage)\\b").matcher(positive).find()) {
+            if (Pattern.compile("\\b(do uong|nuoc uong|drink|beverage)\\b").matcher(positive).find()) {
                 drinks = true;
                 if (latestKind == null) kind = null;
             }
@@ -94,7 +94,7 @@ final class MenuRecommendation {
                 total = totalLimit != null; each = thisEach;
                 ambiguity = counted && requested > 1 && !thisTotal && !each;
             }
-            if (!hasMoney && BARE_MONEY.matcher(turn).find()) { ambiguity = true; }
+            if (!hasMoney && BARE_MONEY.matcher(turn).find()) { ambiguity = !(counted && requested == 1); }
             if (!hasMoney && Pattern.compile("\\b(duoi|khong qua|toi da|ngan sach|chi co|khong vuot)\\b").matcher(turn).find()) invalid = true;
         }
         count = requested; explicitCount = counted; totalBudget = total;
@@ -178,9 +178,21 @@ final class MenuRecommendation {
         while (matcher.find()) last = matcher.start();
         return last;
     }
+    /** Common chat shorthand, applied after accents are stripped so each rule is written once. */
+    private static final List<Map.Entry<Pattern, String>> SHORTHAND = List.of(
+            rule("<=", " khong qua "), rule("<", " duoi "), rule("\\bmax\\b", "toi da"),
+            rule("\\b(?:ko|k0|kh|khg|hok|hong|hem)\\b", "khong"),
+            rule("\\b(?:cf|cafe|caphe|cphe)\\b", "ca phe"), rule("\\b(?:ts|tsua)\\b", "tra sua"),
+            rule("(\\d)\\s*tr\\b", "$1 trieu"),
+            rule("(\\d)(?=(?:mon|loai|ly|coc)\\b)", "$1 "));
+    private static Map.Entry<Pattern, String> rule(String regex, String replacement) {
+        return Map.entry(Pattern.compile(regex), replacement);
+    }
     static String normalize(String value) {
-        return Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+        String text = Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").replace('đ', 'd').replace('₫', 'd');
+        for (var shorthand : SHORTHAND) text = shorthand.getKey().matcher(text).replaceAll(shorthand.getValue());
+        return text;
     }
     private static String kind(String value) {
         return switch (value) { case "coffee" -> "ca phe"; case "tea" -> "tra"; case "an vat" -> "do an"; default -> value; };
