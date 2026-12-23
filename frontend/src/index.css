@@ -1627,13 +1627,6 @@ h2 {
   font-weight: 600;
 }
 
-.product-card-category {
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 6px;
-  font-weight: 500;
-}
-
 .product-card-name {
   font-size: 16px;
   font-weight: 600;
@@ -1732,3 +1725,120 @@ h2 {
   gap:8px;
   margin-top:4px;
 }
+
+.product-card-wrap {
+  position:relative;
+  height:100%;
+}
+
+.product-quick-add.ant-btn {
+  position:absolute;
+  right:14px;
+  bottom:16px;
+  width:36px;
+  height:36px;
+  min-width:36px;
+  box-shadow:0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.product-card-wrap .product-card-action {
+  margin-right:44px;
+}
+
+/* Phones: two compact product columns, tables scroll sideways instead of squeezing. */
+@media (max-width:600px) {
+  .menu-filter-bar { gap:10px; padding-bottom:16px; margin-bottom:18px; }
+  .product-card-cover { height:130px; }
+  .product-card .ant-card-body { padding:10px 10px 12px !important; }
+  .product-card-name { font-size:14px; min-height:39px; margin-bottom:10px; }
+  .product-card-price { font-size:15px; }
+  .product-card-action { display:none; }
+  .product-card-wrap .product-card-action { margin-right:0; }
+  .product-quick-add.ant-btn { right:8px; bottom:10px; width:32px; height:32px; min-width:32px; }
+  .menu-container { padding-bottom:90px; }
+}
+
+@media (max-width:800px) {
+  .ant-table-wrapper .ant-table-content { overflow-x:auto; }
+  .ant-table-wrapper .ant-table-content > table { min-width:760px; }
+}
+
+@media (max-width:600px) {
+  .menu-filter-bar { flex-direction:row; flex-wrap:wrap; }
+  .menu-filter-bar .filter-search { flex:1 1 100%; }
+  .menu-filter-bar .filter-category,
+  .menu-filter-bar .filter-sort { flex:1 1 calc(50% - 5px); width:auto; }
+  .product-quick-add.ant-btn { width:32px !important; height:32px !important; min-width:32px !important; padding:0 !important; }
+}
+
+/* Phone header: brand, cart and account share the first row; the main links get a full-width row below. */
+@media (max-width:760px) {
+  .header-inner { flex-wrap:wrap; align-items:center; gap:4px 8px; padding:10px 14px; min-height:0; }
+  .header-left, .header-actions { display:contents; }
+  .header-inner .brand { order:1; margin-right:auto; }
+  .header-cart-btn.ant-btn { order:2; padding:6px 8px; }
+  .header-cart-btn.ant-btn>span:last-child { display:none; }
+  .header-inner .header-nav { order:3; margin-left:0; flex-wrap:wrap; justify-content:flex-end; }
+  .header-inner .primary-nav { order:4; flex:0 0 100%; justify-content:space-around; gap:0; border-top:1px solid #eee; padding-top:2px; }
+  .primary-nav>a { flex:1; justify-content:center; padding:8px 6px; min-height:40px; font-size:15px; }
+  .account-menu-identity, .account-menu-chevron { display:none; }
+  .header-nav>a { padding:8px 10px; min-height:40px; font-size:14px; }
+}
+
+/* Collapsible side navigation (desktop): the collapsed bar keeps only the icons. */
+.sidebar-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; margin-top:auto; margin-bottom:0; padding:8px 14px; border:0; border-radius:7px; background:transparent; color:#525252; font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
+.sidebar-toggle:hover { background:#fafafa; color:var(--coffee); }
+.sidebar-toggle>svg { flex-shrink:0; transform:rotate(180deg); }
+@media (max-width:900px) {
+  .sidebar-toggle { display:none; }
+}
+@media (min-width:901px) {
+  .account-layout { transition:grid-template-columns .2s ease; }
+  .account-layout.sidebar-collapsed { grid-template-columns:72px minmax(0,1fr); gap:24px; }
+  .sidebar-collapsed .account-sidebar { padding-right:10px; }
+  .sidebar-collapsed.account-layout-admin .account-sidebar { padding-left:10px; }
+  .sidebar-collapsed .sidebar-toggle { justify-content:center; padding:8px 0; }
+  .sidebar-collapsed .sidebar-toggle>svg { transform:none; }
+  .sidebar-collapsed .nav-label { display:none; }
+  .sidebar-collapsed .account-nav a { justify-content:center; padding:16px 0; gap:0; }
+}
+
+/* Tablet and phone: the side navigation stays on the left as a narrow icon rail. */
+@media (max-width:900px) {
+  .account-layout, .account-layout-admin { display:grid; grid-template-columns:52px minmax(0,1fr); gap:12px; padding:16px 12px 25px; }
+  .account-sidebar, .account-layout-admin .account-sidebar { min-height:0; padding:0; border-right:1px solid var(--border); border-bottom:0; position:sticky; top:8px; align-self:start; background:transparent; }
+  .account-nav { flex-direction:column; overflow:visible; gap:4px; padding:0 6px 0 0; }
+  .account-nav a { justify-content:center; white-space:nowrap; min-height:44px; padding:12px 0; gap:0; }
+  .account-nav a>svg { width:20px; height:20px; }
+  .account-nav .nav-label { display:none; }
+  .account-content { min-width:0; }
+  .search-form { flex-wrap:wrap; padding:9px 0 16px; }
+  .search-form>.ant-input-affix-wrapper { flex:1 1 100%; }
+  .search-form>.ant-select { flex:1 1 140px; }
+  .content-card form[style]>.ant-input-affix-wrapper, .content-card form[style]>.ant-input { flex:1 1 100%; width:100% !important; max-width:none !important; }
+  .content-card form[style]>.ant-select { flex:1 1 140px; width:auto !important; }
+  .customer-toolbar { flex-wrap:wrap; padding:16px 0 12px; }
+  .customer-toolbar>div { flex-wrap:wrap; }
+}
+
+/* Phone: admin tables turn into one labelled card per row instead of a wide scrolling grid. */
+@media (max-width:800px) {
+  .ant-table-wrapper .ant-table-content > table { min-width:0; }
+  .card-table .ant-table-content { overflow-x:visible; }
+  .card-table .ant-table-content > table { min-width:0 !important; display:block; }
+  .card-table .ant-table-thead { display:none; }
+  .card-table .ant-table-tbody { display:block; }
+  .card-table .ant-table-tbody > tr.ant-table-row { display:block; margin-bottom:12px; padding:4px 14px; border:1px solid var(--border); border-radius:10px; background:#fff; }
+  .card-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { display:flex; align-items:center; justify-content:space-between; gap:16px; width:auto !important; padding:10px 0; border-bottom:1px dashed #eee; text-align:right; }
+  .card-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell:last-child { border-bottom:0; }
+  .card-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell::before { content:attr(data-label); flex:0 0 38%; max-width:38%; color:#8a8a8a; font-size:12px; font-weight:600; text-align:left; }
+  .card-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell > * { min-width:0; max-width:62%; }
+  .card-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell .ant-select { width:100% !important; min-width:0 !important; }
+  .card-table .ant-table-tbody > tr.ant-table-row:hover > td.ant-table-cell { background:transparent; }
+  .card-table .ant-table-tbody > tr.ant-table-placeholder { display:block; }
+  .card-table .ant-table-tbody > tr.ant-table-placeholder > td { display:block; }
+}
+
+/* "Còn hàng" switches are green: the brand red reads as a warning. */
+.ant-switch.ant-switch-checked,
+.ant-switch.ant-switch-checked:hover:not(.ant-switch-disabled) { background:#2e9e5b; }

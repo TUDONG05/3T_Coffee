@@ -26,9 +26,11 @@ public class AdminAccountController {
 
     @GetMapping
     public PageResponse list(@RequestParam(defaultValue = "") String q,
+                             @RequestParam(defaultValue = "") String role,
+                             @RequestParam(defaultValue = "") String status,
                              @RequestParam(defaultValue = "0") int page,
                              @RequestParam(defaultValue = "20") int size) {
-        return accountService.listAccounts(q, page, Math.min(size, 100));
+        return accountService.listAccounts(q, role, status, page, Math.min(size, 100));
     }
 
     @PutMapping("/{id}/status")

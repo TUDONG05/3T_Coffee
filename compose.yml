@@ -101,6 +101,8 @@ services:
       DB_URL: jdbc:mysql://catalog-db:3306/coffee_catalog?connectionTimeZone=UTC
       DB_USERNAME: catalog_app
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      ORDER_SERVICE_URL: http://order-service:8084
+      INTERNAL_WEBHOOK_SECRET: ${INTERNAL_WEBHOOK_SECRET:?Set INTERNAL_WEBHOOK_SECRET in .env}
     depends_on:
       catalog-db:
         condition: service_healthy

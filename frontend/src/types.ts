@@ -77,6 +77,7 @@ export interface Review {
   rating: number
   comment: string
   createdAt: string
+  updatedAt?: string | null
 }
 
 export interface ReviewPage {

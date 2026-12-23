@@ -187,12 +187,18 @@ class AuthFlowTest {
         assertThat(list.body().get("content").size()).isEqualTo(1);
         assertThat(list.body().get("content").get(0).get("role").asText()).isEqualTo("CUSTOMER");
 
+        assertThat(get("/api/users?role=ADMIN", adminLoginToken()).body().get("content").size()).isEqualTo(1);
+        assertThat(get("/api/users?role=CUSTOMER&q=erin", adminLoginToken()).body().get("content").size()).isEqualTo(1);
+        assertThat(get("/api/users?status=LOCKED", adminLoginToken()).body().get("content").size()).isEqualTo(0);
+        assertThat(get("/api/users?role=BOGUS", adminLoginToken()).status()).isEqualTo(400);
+
         ApiResult locked = put("/api/users/" + customerId + "/status", "{\"status\":\"LOCKED\"}", adminLoginToken());
         assertThat(locked.status()).isEqualTo(200);
         assertThat(locked.body().get("status").asText()).isEqualTo("LOCKED");
 
         assertThat(post("/api/auth/login", "{\"email\":\"erin@example.com\",\"password\":\"Passw0rd1\"}", null)
                 .status()).isEqualTo(403);
+        assertThat(get("/api/users?status=LOCKED", adminLoginToken()).body().get("content").size()).isEqualTo(1);
     }
 
     @Test

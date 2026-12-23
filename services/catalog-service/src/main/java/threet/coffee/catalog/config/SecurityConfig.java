@@ -29,7 +29,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/reviews/product/**").permitAll()
 
                         // Customer / Authenticated actions
+                        .requestMatchers(HttpMethod.GET, "/api/reviews/eligibility/*").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/reviews").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/reviews/*").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/reviews/**").authenticated()
 
                         // Admin actions: Category management

@@ -102,6 +102,18 @@ public class OrderController {
     }
 
     /**
+     * Internal lookup used by catalog-service: which of this user's completed orders contain the product?
+     */
+    @GetMapping("/internal/purchases")
+    public java.util.Map<String, java.util.List<Long>> purchased(
+            @RequestParam long userId,
+            @RequestParam long productId,
+            HttpServletRequest httpRequest) {
+        internalGuard.requireInternal(httpRequest);
+        return java.util.Map.of("orderIds", orderService.completedOrderIds(userId, productId));
+    }
+
+    /**
      * Webhook endpoint called by payment-service to update payment status.
      */
     @PostMapping("/webhook/payment-status")

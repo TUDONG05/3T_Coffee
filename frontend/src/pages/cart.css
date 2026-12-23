@@ -56,9 +56,11 @@
 .cart-mobile-label { display: none; }
 @media (max-width: 1000px) {
   .cart-layout { grid-template-columns: minmax(0, 1fr); }
-  .cart-order-column { width: 100%; max-width: 420px; justify-self: end; }
+  .cart-order-column { width: 100%; }
   .cart-summary dl > .cart-grand-total { margin-top: 24px; }
-  .cart-bottom-actions { grid-template-columns: minmax(0, 1fr) minmax(280px, 420px); }
+  .cart-bottom-actions { grid-template-columns: minmax(0, 1fr); }
+  .cart-bottom-actions > * { width: 100%; min-width: 0; }
+  .cart-table-scroll { height: auto; max-height: 530px; }
 }
 @media (max-width: 640px) {
   .cart-page { padding: 28px 16px 48px; }

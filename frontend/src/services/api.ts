@@ -109,6 +109,9 @@ export function createApiClient({ getSession, saveSession, getGeneration = () =>
     if (path === '/users/me/avatar' && response.status === 400 && typeof problem.detail === 'string') {
       throw new ApiError(problem.detail, 400)
     }
+    if ((path === '/reviews' || path.startsWith('/reviews/')) && [403, 503].includes(response.status) && typeof problem.detail === 'string') {
+      throw new ApiError(problem.detail, response.status)
+    }
     if (path.startsWith('/cart') && typeof problem.detail === 'string' && response.status !== 401) {
       throw new ApiError(problem.detail, response.status)
     }

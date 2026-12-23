@@ -4,7 +4,7 @@ import { Alert, Button, Form, Input } from 'antd'
 import type { InputProps } from 'antd'
 import type { TextAreaProps } from 'antd/es/input'
 
-export type IconName = 'cup' | 'arrow' | 'user' | 'lock' | 'mail' | 'eye' | 'eye-off' | 'check' | 'logout' | 'users' | 'search' | 'chevron' | 'shield' | 'close' | 'leaf'
+export type IconName = 'cup' | 'arrow' | 'user' | 'lock' | 'mail' | 'eye' | 'eye-off' | 'check' | 'logout' | 'users' | 'search' | 'chevron' | 'shield' | 'close' | 'leaf' | 'receipt' | 'tag' | 'book' | 'chart'
 
 const paths: Record<IconName, ReactNode> = {
   cup: <><path d="M4 8h13v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/><path d="M17 9h2a3 3 0 0 1 0 6h-2M7 3v2m4-3v3m4-2v2M2 22h19"/></>,
@@ -22,6 +22,10 @@ const paths: Record<IconName, ReactNode> = {
   shield: <><path d="m12 2 8 3v6c0 5-8 11-8 11S4 16 4 11V5Z"/><path d="m8 11 3 3 5-5"/></>,
   close: <path d="m6 6 12 12M6 18 18 6"/>,
   leaf: <><path d="M20 3S6 1 4 10c-2 8 7 12 12 6 4-5 4-13 4-13ZM5 19 16 8"/></>,
+  receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></>,
+  tag: <><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="8" cy="8" r="1.5"/></>,
+  book: <><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4ZM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v14h-7"/></>,
+  chart: <><path d="M4 20h16M7 17v-5m5 5V6m5 11v-8"/></>,
 }
 
 export function Icon({ name, size = 20 }: { name: IconName, size?: number }) {

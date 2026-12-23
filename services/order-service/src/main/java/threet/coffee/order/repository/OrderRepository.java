@@ -22,6 +22,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     List<Order> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    /** Ids of the user's completed (delivered) orders containing the product, oldest first. */
+    @Query("""
+        SELECT DISTINCT o.id FROM Order o JOIN o.items i
+        WHERE o.userId = :userId AND i.productId = :productId AND o.status = 'COMPLETED'
+        ORDER BY o.id
+        """)
+    List<Long> completedOrderIds(@Param("userId") Long userId, @Param("productId") Long productId);
+
     Page<Order> findByUserId(Long userId, Pageable pageable);
 
     @Query("""

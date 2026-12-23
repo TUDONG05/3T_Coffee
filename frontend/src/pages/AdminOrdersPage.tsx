@@ -27,6 +27,10 @@ import {
 import { Notice, getError } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import OrderStatusTag from '../components/orders/OrderStatusTag'
+import ExportButton from '../components/ExportButton'
+import { cardColumns } from '../services/table'
+import { ORDER_STATUSES, PAYMENT_STATUSES } from '../services/orders'
+import { asText, fetchAllPages, formatDateTime } from '../services/export'
 import type { Order, OrderPage } from '../types'
 
 const { Text } = Typography
@@ -84,6 +88,28 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     fetchOrders()
   }, [api, page, statusFilter, query, attempt])
+
+  async function loadExportRows() {
+    const orders = await fetchAllPages((exportPage, size) => {
+      const params = new URLSearchParams()
+      if (query) params.set('search', query)
+      if (statusFilter) params.set('status', statusFilter)
+      params.set('page', String(exportPage))
+      params.set('size', String(size))
+      return api.request<OrderPage>(`/orders/admin?${params.toString()}`)
+    })
+    return [
+      ['Mã đơn', 'Ngày đặt', 'Khách hàng', 'Số điện thoại', 'Địa chỉ giao', 'Các món', 'Tạm tính (VND)', 'Phí giao (VND)', 'Tổng (VND)', 'Thanh toán', 'Trạng thái thanh toán', 'Trạng thái đơn', 'Ghi chú'],
+      ...orders.map((order) => [
+        order.orderCode, formatDateTime(order.createdAt), order.customerName, asText(order.customerPhone), order.shippingAddress,
+        order.items.map((item) => `${item.quantity} × ${item.productName}`).join('; '),
+        order.subtotal, order.shippingFee, order.totalAmount, order.paymentMethod === 'COD' ? 'Tiền mặt (COD)' : 'VietQR',
+        PAYMENT_STATUSES[order.paymentStatus]?.label ?? order.paymentStatus,
+        ORDER_STATUSES.find((status) => status.value === order.status)?.label ?? order.status,
+        order.notes ?? '',
+      ]),
+    ]
+  }
 
   function handleSearchSubmit() {
     setPage(0)
@@ -250,12 +276,16 @@ export default function AdminOrdersPage() {
           <Col xs={12} sm={12} md={4}>
             <Button block icon={<ReloadOutlined />} onClick={fetchOrders}>Làm mới</Button>
           </Col>
+          <Col xs={12} sm={12} md={4}>
+            <ExportButton name="don-hang" load={loadExportRows} />
+          </Col>
         </Row>
       </Card>
 
       <Table
         dataSource={orderData?.content || []}
-        columns={columns}
+        columns={cardColumns(columns)}
+        className="card-table"
         rowKey="id"
         loading={loading}
         pagination={false}
