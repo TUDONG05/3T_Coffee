@@ -192,6 +192,16 @@ public class CatalogService {
         return toDetailDto(p, avg, total);
     }
 
+    /** Other products on sale in the same category, in menu order. */
+    @Transactional(readOnly = true)
+    public List<ProductDto> relatedProducts(Long id, int limit) {
+        Product product = productRepo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+        int size = Math.max(1, Math.min(limit, 8));
+        return productRepo.findRelated(product.getCategory().getId(), id, PageRequest.of(0, size)).stream()
+                .map(CatalogService::toDto)
+                .toList();
+    }
+
     @Transactional
     public ProductDetailDto createProduct(CreateProductRequest req) {
         Category category = categoryRepo.findById(req.categoryId())

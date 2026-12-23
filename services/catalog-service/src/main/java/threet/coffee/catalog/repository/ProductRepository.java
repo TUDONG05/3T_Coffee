@@ -13,6 +13,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("""
         SELECT p FROM Product p JOIN FETCH p.category c
+        WHERE p.available = true AND c.id = :categoryId AND p.id <> :excludeId
+        ORDER BY p.displayOrder ASC, p.id ASC
+        """)
+    List<Product> findRelated(@Param("categoryId") Long categoryId,
+                              @Param("excludeId") Long excludeId,
+                              Pageable pageable);
+
+    @Query("""
+        SELECT p FROM Product p JOIN FETCH p.category c
         WHERE p.available = true
           AND (:categorySlug IS NULL OR c.slug = :categorySlug)
           AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :q, '%')) ESCAPE '!'

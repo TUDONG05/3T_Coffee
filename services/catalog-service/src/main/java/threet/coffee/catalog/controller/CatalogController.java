@@ -79,6 +79,11 @@ public class CatalogController {
         return catalogService.getProduct(id);
     }
 
+    @GetMapping("/products/{id}/related")
+    public List<ProductDto> relatedProducts(@PathVariable Long id, @RequestParam(defaultValue = "4") int limit) {
+        return catalogService.relatedProducts(id, limit);
+    }
+
     @GetMapping("/products/slug/{slug}")
     public ProductDetailDto productBySlug(@PathVariable String slug) {
         return catalogService.getProductBySlug(slug);

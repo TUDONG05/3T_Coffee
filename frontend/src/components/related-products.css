@@ -1,0 +1,8 @@
+.related-products { max-width: 960px; margin: 40px auto 0; padding: 0 16px 24px; }
+.related-products h2 { margin: 0 0 16px; font-size: 20px; font-weight: 700; color: #352a21; }
+.related-products ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.related-products a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 10px; border: 1px solid #eee; border-radius: 10px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.related-products a:hover, .related-products a:focus-visible { border-color: var(--coffee, #c70039); box-shadow: 0 4px 14px #0001; }
+.related-products img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #f6f2ee; }
+.related-products strong { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.related-products span { margin-top: auto; font-weight: 600; color: var(--coffee, #c70039); font-size: 14px; }
