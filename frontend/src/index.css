@@ -770,6 +770,23 @@ h2 {
   max-width:760px;
 }
 
+.account-solo {
+  flex:1;
+  width:100%;
+  max-width:808px;
+  margin:0 auto;
+  padding:35px 24px 55px;
+}
+
+.profile-title {
+  margin:0 0 22px;
+  padding-bottom:18px;
+  border-bottom:1px solid #eeeeee;
+  font-size:18px;
+  font-weight:600;
+  line-height:1.3;
+}
+
 .card-heading {
   display:flex;
   justify-content:space-between;
@@ -1400,7 +1417,7 @@ h2 {
 .coffee-pillar p { margin:0; font-size:14px; line-height:1.65; color:var(--muted); }
 .content-card,.section-icon,.account-nav a { border-radius:0; }
 .section-heading h1,.sidebar-welcome>strong { font-weight:700; }
-.auth-dialog { padding-bottom:0; max-width:calc(100vw - 32px); }
+.auth-dialog { padding-bottom:0; width:min(480px, calc(100% - 32px)) !important; max-width:none; }
 .auth-dialog .ant-modal-container { padding:36px 32px 30px; border-radius:0; box-shadow:0 12px 36px #0003; }
 .auth-dialog .ant-modal-header { margin-bottom:0; }
 .auth-dialog .ant-modal-close { top:15px; inset-inline-end:15px; color:#8995a3; }
@@ -1467,7 +1484,7 @@ h2 {
   .coffee-intro h2 { font-size:24px; }
   .coffee-intro-head p { font-size:14px; }
   .site-footer { padding:20px 84px 24px 20px; text-align:left; justify-content:flex-start; }
-  .auth-dialog { max-width:calc(100vw - 24px); margin:12px auto; }
+  .auth-dialog { width:calc(100% - 24px) !important; margin:12px auto; }
   .auth-dialog .ant-modal-container { padding:32px 22px 24px; }
   .auth-dialog .ant-modal-body { max-height:calc(100dvh - 110px); }
   .auth-dialog .account-auth-tabs { margin-bottom:20px; }
@@ -1860,4 +1877,16 @@ h2 {
 .sidebar-sticky { position:sticky; top:12px; display:flex; flex-direction:column; }
 @media (max-width:900px) {
   .sidebar-sticky { position:static; }
+}
+
+/* Keep everything inside the login card whatever the widgets inside (Cloudflare, Google) decide to measure. */
+.auth-dialog .ant-modal-container { box-sizing:border-box; width:100%; overflow:hidden; }
+.auth-dialog .ant-modal-body { overflow-x:hidden; }
+.auth-dialog .auth-form-inner, .auth-dialog form, .auth-dialog fieldset { min-width:0; max-width:100%; }
+.auth-dialog iframe, .auth-dialog img, .auth-dialog svg { max-width:100%; }
+.turnstile-challenge { max-width:100%; overflow:hidden; }
+
+/* Phones: give the Cloudflare check the full card width (it needs about 300px) instead of its tiny compact box. */
+@media (max-width:400px) {
+  .auth-dialog .ant-modal-container { padding:28px 16px 22px; }
 }
