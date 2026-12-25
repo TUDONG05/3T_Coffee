@@ -1,5 +1,6 @@
 package threet.coffee.order.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -49,4 +50,22 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
            "LOWER(o.customerName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
            "LOWER(o.customerPhone) LIKE LOWER(CONCAT('%', :search, '%')))")
     Page<Order> searchAdmin(@Param("status") String status, @Param("search") String search, Pageable pageable);
+
+    /**
+     * Revenue is the total of orders that are paid and not cancelled; this is the single definition the admin
+     * dashboard and the admin assistant must agree on. The range is [from, to).
+     */
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN o.paymentStatus = 'PAID' AND o.status <> 'CANCELLED' THEN o.totalAmount ELSE 0L END), 0L) AS revenue,
+               COALESCE(SUM(CASE WHEN o.paymentStatus = 'PAID' AND o.status <> 'CANCELLED' THEN 1L ELSE 0L END), 0L) AS paidOrders,
+               COUNT(o) AS totalOrders
+        FROM Order o WHERE o.createdAt >= :from AND o.createdAt < :to
+        """)
+    RevenueTotals revenueBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+    interface RevenueTotals {
+        long getRevenue();
+        long getPaidOrders();
+        long getTotalOrders();
+    }
 }

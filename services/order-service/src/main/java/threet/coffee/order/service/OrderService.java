@@ -39,6 +39,7 @@ import threet.coffee.order.dto.OrderDtos.OrderItemRequest;
 import threet.coffee.order.dto.OrderDtos.OrderPageResponse;
 import threet.coffee.order.dto.OrderDtos.PaymentInfo;
 import threet.coffee.order.dto.OrderDtos.PaymentStatusWebhookRequest;
+import threet.coffee.order.dto.OrderDtos.RevenueSummary;
 import threet.coffee.order.dto.OrderDtos.UpdateOrderStatusRequest;
 import threet.coffee.order.entity.Order;
 import threet.coffee.order.entity.OrderItem;
@@ -52,6 +53,8 @@ import threet.coffee.order.repository.OrderSubmissionStore;
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+    private static final java.time.ZoneId REPORT_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final int MAX_REVENUE_DAYS = 366;
 
     private final OrderRepository orderRepository;
     private final String paymentUrl;
@@ -325,6 +328,21 @@ public class OrderService {
                                 : null))
                 .toList();
         return new OrderPageResponse(dtos, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** Revenue for the inclusive date range, with day boundaries taken in the shop's timezone. Both dates default to today. */
+    @Transactional(readOnly = true)
+    public RevenueSummary revenue(java.time.LocalDate from, java.time.LocalDate to) {
+        java.time.LocalDate today = java.time.LocalDate.now(REPORT_ZONE);
+        java.time.LocalDate start = from != null ? from : today;
+        java.time.LocalDate end = to != null ? to : start.isAfter(today) ? start : today;
+        if (end.isBefore(start)) throw new OrderBadRequestException("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+        if (java.time.temporal.ChronoUnit.DAYS.between(start, end) >= MAX_REVENUE_DAYS) {
+            throw new OrderBadRequestException("Chỉ tính doanh thu tối đa " + MAX_REVENUE_DAYS + " ngày mỗi lần.");
+        }
+        var totals = orderRepository.revenueBetween(
+                start.atStartOfDay(REPORT_ZONE).toInstant(), end.plusDays(1).atStartOfDay(REPORT_ZONE).toInstant());
+        return new RevenueSummary(start, end, REPORT_ZONE.getId(), totals.getRevenue(), totals.getPaidOrders(), totals.getTotalOrders());
     }
 
     public OrderDto updateOrderStatus(Long orderId, UpdateOrderStatusRequest req) {
