@@ -131,28 +131,6 @@ function AccountLayout({
           <Icon name="chevron" size={16} /><span className="nav-label">Thu gọn</span>
         </button>
         <nav aria-label={isAdminArea ? 'Quản trị' : 'Tài khoản'} className="account-nav">
-          {!isAdminArea && <>
-          <Link
-            href="/account"
-            className={path === '/account' ? 'active' : ''}
-            aria-current={path === '/account' ? 'page' : undefined}
-           title={'Thông tin cá nhân'}>
-            <Icon name="user" /><span className="nav-label">Thông tin cá nhân</span>
-          </Link>
-
-
-
-          {session?.user.passwordLoginEnabled !== false && (
-            <Link
-              href="/account/password"
-              className={path === '/account/password' ? 'active' : ''}
-              aria-current={path === '/account/password' ? 'page' : undefined}
-             title={'Đổi mật khẩu'}>
-              <Icon name="lock" /><span className="nav-label">Đổi mật khẩu</span>
-            </Link>
-          )}
-
-          </>}
 
           {isAdmin && isAdminArea && (
             <>
@@ -289,9 +267,11 @@ function Application() {
         ? <OrderDetailPage key={`${session?.user.id}-${getGeneration()}-${detailOrderId}`} orderId={detailOrderId}/>
         : <OrdersPage key={`${session?.user.id}-${getGeneration()}`} />}
     </main>
+  } else if (path === '/account' || path === '/account/password') {
+    page = <main id="main-content" className="account-solo">
+      <AccountPage key={path} password={path.endsWith('/password')} />
+    </main>
   } else if (
-    path === '/account' ||
-    path === '/account/password' ||
     path === '/admin' ||
     path === '/admin/orders' ||
     path === '/admin/customers' ||
@@ -318,9 +298,7 @@ function Application() {
               <Button type="primary" href="/account">Về tài khoản của tôi</Button>
             </div>
           )
-        ) : (
-          <AccountPage key={path} password={path.endsWith('/password')} />
-        )}
+        ) : null}
       </AccountLayout>
     )
   } else {

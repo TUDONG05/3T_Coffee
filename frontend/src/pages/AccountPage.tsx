@@ -129,8 +129,8 @@ export default function AccountPage({ password = false }: { password?: boolean }
   }
 
   return <>
-    <h1 id="page-title" className="sr-only" tabIndex={-1}>{password ? 'Đổi mật khẩu' : 'Thông tin cá nhân'}</h1>
     <section className="content-card profile-card">
+      <h1 id="page-title" className="profile-title" tabIndex={-1}>{password ? 'Đổi mật khẩu' : 'Thông tin cá nhân'}</h1>
 
       {error && <Notice>{error}</Notice>}
       {success && <Notice kind="success">{success}</Notice>}
