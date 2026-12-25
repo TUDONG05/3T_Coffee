@@ -65,6 +65,8 @@ public class AdminTools {
                                 "page", integer("Trang, bắt đầu từ 0")), List.of()),
                 tool("get_product_reviews", "Xem đánh giá của khách về một sản phẩm.",
                         props("productId", integer("ID sản phẩm")), List.of("productId")),
+                tool("search_knowledge", "Tra cứu nội dung tài liệu của quán (chính sách, hướng dẫn, thông tin chung) theo câu hỏi.",
+                        props("q", str("Câu hỏi hoặc từ khóa cần tìm")), List.of("q")),
                 tool("list_knowledge_docs", "Liệt kê tài liệu tri thức đã tải lên cho chatbot khách và trạng thái lập chỉ mục.",
                         props("q", str("Từ khóa tiêu đề")), List.of()));
     }
@@ -89,6 +91,7 @@ public class AdminTools {
                 case "list_categories" -> listCategories(auth);
                 case "list_users" -> listUsers(node, auth);
                 case "get_product_reviews" -> reviews(node, auth);
+                case "search_knowledge" -> searchKnowledge(node);
                 case "list_knowledge_docs" -> knowledgeDocs(node);
                 default -> error("Công cụ không tồn tại.");
             };
@@ -200,6 +203,22 @@ public class AdminTools {
             ObjectNode row = rows.addObject();
             copy(r, row, "id", "userName", "rating", "createdAt");
             row.put("comment", cut(r.path("comment").asText(""), 300));
+        }
+        return out;
+    }
+
+    private ObjectNode searchKnowledge(JsonNode args) {
+        String q = text(args, "q");
+        if (q.isBlank()) throw new IllegalArgumentException("Cần nội dung tra cứu.");
+        ObjectNode out = JSON.createObjectNode();
+        ArrayNode rows = out.putArray("results");
+        try {
+            for (var hit : knowledge.search(q)) {
+                if (rows.size() >= 3) break;
+                rows.addObject().put("title", cut(hit.title(), 120)).put("text", cut(hit.text(), 700));
+            }
+        } catch (RuntimeException ex) {
+            throw new IllegalStateException("Chưa tra cứu được tài liệu lúc này.");
         }
         return out;
     }

@@ -68,6 +68,17 @@ class AdminChatTest {
         } finally { server.stop(0); }
     }
 
+    @Test void knowledgeSearchReturnsTrimmedExcerptsFromTheKnowledgeBase() throws Exception {
+        var knowledge = mock(KnowledgeService.class);
+        org.mockito.Mockito.when(knowledge.search("đổi trả")).thenReturn(List.of(
+                new threet.coffee.chatbot.knowledge.KnowledgeDtos.SearchResult(1L, "Chính sách", "policy.pdf", 0, "x".repeat(2000), 0.9)));
+        var tools = new AdminTools("http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1", knowledge);
+        var result = tools.execute("search_knowledge", AdminTools.JSON.readTree("{\"q\":\"đổi trả\"}"), "Bearer abc");
+        assertThat(result.path("results").get(0).path("title").asText()).isEqualTo("Chính sách");
+        assertThat(result.path("results").get(0).path("text").asText()).hasSize(700);
+        assertThat(tools.execute("search_knowledge", AdminTools.JSON.createObjectNode(), "Bearer abc").has("error")).isTrue();
+    }
+
     @Test void downstreamForbiddenAndMissingTokenBecomeErrorsNotExceptions() throws Exception {
         var server = server();
         server.createContext("/api/users", exchange -> reply(exchange, 403, "{}"));
