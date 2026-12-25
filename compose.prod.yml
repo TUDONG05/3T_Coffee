@@ -13,6 +13,8 @@ x-production-mysql: &production-mysql
   mem_limit: 384m
   command:
     - --innodb-buffer-pool-size=64M
+    - --innodb-redo-log-capacity=16M
+    - --binlog-expire-logs-seconds=86400
     - --performance-schema=OFF
     - --max-connections=30
     - --table-open-cache=256
