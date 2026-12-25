@@ -183,4 +183,13 @@ public final class OrderDtos {
             @NotBlank String paymentStatus,
             String transactionCode
     ) {}
+
+    public record RevenueSummary(
+            java.time.LocalDate from,
+            java.time.LocalDate to,
+            String timezone,
+            long revenue,
+            long paidOrders,
+            long totalOrders
+    ) {}
 }

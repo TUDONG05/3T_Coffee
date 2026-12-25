@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +24,7 @@ import threet.coffee.order.dto.OrderDtos.CreateOrderRequest;
 import threet.coffee.order.dto.OrderDtos.OrderDto;
 import threet.coffee.order.dto.OrderDtos.OrderPageResponse;
 import threet.coffee.order.dto.OrderDtos.PaymentStatusWebhookRequest;
+import threet.coffee.order.dto.OrderDtos.RevenueSummary;
 import threet.coffee.order.dto.OrderDtos.UpdateOrderStatusRequest;
 import threet.coffee.order.service.OrderService;
 
@@ -135,6 +137,16 @@ public class OrderController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         OrderPageResponse resp = orderService.searchAdminOrders(status, search, pageable);
         return ResponseEntity.ok(resp);
+    }
+
+    /**
+     * Admin: revenue (paid, not cancelled) for an inclusive date range; both dates default to today.
+     */
+    @GetMapping("/admin/revenue")
+    public ResponseEntity<RevenueSummary> revenue(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return ResponseEntity.ok(orderService.revenue(from, to));
     }
 
     /**

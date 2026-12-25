@@ -42,6 +42,32 @@ class AdminChatTest {
         } finally { server.stop(0); }
     }
 
+    @Test void revenueComesFromTheOrderServiceInsteadOfBeingSummedByTheModel() throws Exception {
+        var server = server();
+        var seen = new ArrayList<String>();
+        server.createContext("/api/orders/admin/revenue", exchange -> {
+            seen.add(exchange.getRequestHeaders().getFirst("Authorization") + " " + exchange.getRequestURI().getRawQuery());
+            reply(exchange, 200, "{\"from\":\"2026-12-25\",\"to\":\"2026-12-25\",\"timezone\":\"Asia/Ho_Chi_Minh\","
+                    + "\"revenue\":89000,\"paidOrders\":2,\"totalOrders\":8}");
+        });
+        server.start();
+        try {
+            var result = tools(url(server)).execute("get_revenue", AdminTools.JSON.readTree("{\"from\":\"2026-12-25\",\"to\":\"2026-12-25\"}"), "Bearer abc");
+            assertThat(seen.getFirst()).startsWith("Bearer abc").contains("from=2026-12-25").contains("to=2026-12-25");
+            assertThat(result.path("revenue").asLong()).isEqualTo(89000);
+            assertThat(result.path("paidOrders").asInt()).isEqualTo(2);
+            assertThat(result.path("totalOrders").asInt()).isEqualTo(8);
+            assertThat(result.path("definition").asText()).contains("đã thanh toán");
+
+            seen.clear();
+            tools(url(server)).execute("get_revenue", AdminTools.JSON.createObjectNode(), "Bearer abc");
+            assertThat(seen.getFirst()).isEqualTo("Bearer abc null");
+            var bad = tools(url(server)).execute("get_revenue", AdminTools.JSON.readTree("{\"from\":\"hôm nay\"}"), "Bearer abc");
+            assertThat(bad.path("error").asText()).contains("yyyy-MM-dd");
+            assertThat(seen).hasSize(1);
+        } finally { server.stop(0); }
+    }
+
     @Test void downstreamForbiddenAndMissingTokenBecomeErrorsNotExceptions() throws Exception {
         var server = server();
         server.createContext("/api/users", exchange -> reply(exchange, 403, "{}"));

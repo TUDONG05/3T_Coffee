@@ -47,6 +47,10 @@ public class AdminTools {
                 tool("list_orders", "Liệt kê đơn hàng, mới nhất trước. Lọc theo trạng thái hoặc tìm theo mã đơn/tên/số điện thoại khách.",
                         props("status", str("Trạng thái đơn, ví dụ PENDING, CONFIRMED, PREPARING, COMPLETED, CANCELLED"),
                                 "search", str("Mã đơn, tên khách hoặc số điện thoại"), "page", integer("Trang, bắt đầu từ 0")), List.of()),
+                tool("get_revenue", "Doanh thu của quán trong khoảng ngày (đơn đã thanh toán và không bị hủy), kèm số đơn đã thanh toán và tổng số đơn. "
+                                + "Luôn dùng công cụ này cho câu hỏi về doanh thu, không tự cộng từ danh sách đơn.",
+                        props("from", str("Từ ngày, định dạng yyyy-MM-dd. Bỏ trống: hôm nay"),
+                                "to", str("Đến ngày (gồm cả ngày này), yyyy-MM-dd. Bỏ trống: bằng từ ngày, hoặc hôm nay nếu có từ ngày")), List.of()),
                 tool("get_order", "Xem chi tiết một đơn hàng (món, địa chỉ giao, thanh toán). Cần orderId hoặc orderCode.",
                         props("orderId", integer("ID đơn"), "orderCode", str("Mã đơn, ví dụ ORD-20261223-ABC")), List.of()),
                 tool("get_payment_status", "Xem giao dịch thanh toán mới nhất của một đơn hàng.",
@@ -78,6 +82,7 @@ public class AdminTools {
             JsonNode node = args == null || !args.isObject() ? JSON.createObjectNode() : args;
             out = switch (name) {
                 case "list_orders" -> listOrders(node, auth);
+                case "get_revenue" -> revenue(node, auth);
                 case "get_order" -> getOrder(node, auth);
                 case "get_payment_status" -> paymentStatus(node, auth);
                 case "search_products" -> searchProducts(node, auth);
@@ -106,6 +111,14 @@ public class AdminTools {
             copy(o, row, "id", "orderCode", "customerName", "paymentMethod", "paymentStatus", "status", "totalAmount", "createdAt");
             row.put("itemCount", o.path("items").size());
         }
+        return out;
+    }
+
+    private ObjectNode revenue(JsonNode args, Map<String, String> auth) {
+        JsonNode body = call("Order", orders + "/api/orders/admin/revenue?" + date("from", args) + date("to", args), auth);
+        ObjectNode out = JSON.createObjectNode();
+        copy(body, out, "from", "to", "timezone", "revenue", "paidOrders", "totalOrders");
+        out.put("definition", "Doanh thu = tổng tiền các đơn đã thanh toán (PAID) và không bị hủy; totalOrders gồm mọi đơn tạo trong khoảng ngày.");
         return out;
     }
 
@@ -211,6 +224,12 @@ public class AdminTools {
         return result.body();
     }
 
+    private static String date(String field, JsonNode args) {
+        String value = text(args, field);
+        if (value.isBlank()) return "";
+        if (!value.matches("\\d{4}-\\d{2}-\\d{2}")) throw new IllegalArgumentException("Ngày phải có dạng yyyy-MM-dd.");
+        return field + "=" + value + "&";
+    }
     private static int page(JsonNode args) { return (int) Math.max(0, Math.min(args.path("page").asLong(0), 1000)); }
     private static String text(JsonNode args, String field) {
         JsonNode value = args.path(field);
