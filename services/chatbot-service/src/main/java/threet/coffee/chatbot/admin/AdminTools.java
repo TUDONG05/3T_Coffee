@@ -59,12 +59,18 @@ public class AdminTools {
                         props("q", str("Từ khóa tên món"), "category", str("Slug danh mục"),
                                 "available", Map.of("type", "BOOLEAN", "description", "true: còn hàng, false: hết hàng"),
                                 "page", integer("Trang, bắt đầu từ 0")), List.of()),
+                tool("show_products", "Hiển thị thẻ sản phẩm kèm nút thêm vào giỏ cho người dùng. Dùng sau search_products khi giới thiệu hoặc gợi ý món; "
+                                + "chỉ truyền tối đa 3 id món còn hàng lấy từ kết quả search_products.",
+                        props("productIds", Map.of("type", "ARRAY", "items", Map.of("type", "INTEGER"), "description", "Danh sách id món cần hiển thị")),
+                        List.of("productIds")),
                 tool("list_categories", "Liệt kê danh mục và số sản phẩm mỗi danh mục.", Map.of(), List.of()),
                 tool("list_users", "Tìm tài khoản người dùng theo email/tên, vai trò hoặc trạng thái.",
                         props("q", str("Email hoặc tên"), "role", str("USER hoặc ADMIN"), "status", str("Trạng thái tài khoản"),
                                 "page", integer("Trang, bắt đầu từ 0")), List.of()),
                 tool("get_product_reviews", "Xem đánh giá của khách về một sản phẩm.",
                         props("productId", integer("ID sản phẩm")), List.of("productId")),
+                tool("search_knowledge", "Tra cứu nội dung tài liệu của quán (chính sách, hướng dẫn, thông tin chung) theo câu hỏi.",
+                        props("q", str("Câu hỏi hoặc từ khóa cần tìm")), List.of("q")),
                 tool("list_knowledge_docs", "Liệt kê tài liệu tri thức đã tải lên cho chatbot khách và trạng thái lập chỉ mục.",
                         props("q", str("Từ khóa tiêu đề")), List.of()));
     }
@@ -89,6 +95,7 @@ public class AdminTools {
                 case "list_categories" -> listCategories(auth);
                 case "list_users" -> listUsers(node, auth);
                 case "get_product_reviews" -> reviews(node, auth);
+                case "search_knowledge" -> searchKnowledge(node);
                 case "list_knowledge_docs" -> knowledgeDocs(node);
                 default -> error("Công cụ không tồn tại.");
             };
@@ -159,7 +166,10 @@ public class AdminTools {
         ArrayNode rows = out.putArray("products");
         for (JsonNode p : body.path("content")) {
             ObjectNode row = rows.addObject();
-            copy(p, row, "id", "name", "categoryName", "price", "available");
+            copy(p, row, "id", "name", "categoryName", "price", "available", "description");
+            // Long image URLs would be cut mid-way by copy(); a card without an image is better than a broken one.
+            String image = p.path("imageUrl").asText("");
+            if (!image.isBlank() && image.length() <= 300) row.put("imageUrl", image);
         }
         return out;
     }
@@ -200,6 +210,22 @@ public class AdminTools {
             ObjectNode row = rows.addObject();
             copy(r, row, "id", "userName", "rating", "createdAt");
             row.put("comment", cut(r.path("comment").asText(""), 300));
+        }
+        return out;
+    }
+
+    private ObjectNode searchKnowledge(JsonNode args) {
+        String q = text(args, "q");
+        if (q.isBlank()) throw new IllegalArgumentException("Cần nội dung tra cứu.");
+        ObjectNode out = JSON.createObjectNode();
+        ArrayNode rows = out.putArray("results");
+        try {
+            for (var hit : knowledge.search(q)) {
+                if (rows.size() >= 3) break;
+                rows.addObject().put("title", cut(hit.title(), 120)).put("text", cut(hit.text(), 700));
+            }
+        } catch (RuntimeException ex) {
+            throw new IllegalStateException("Chưa tra cứu được tài liệu lúc này.");
         }
         return out;
     }

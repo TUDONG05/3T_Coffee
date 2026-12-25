@@ -68,6 +68,17 @@ class AdminChatTest {
         } finally { server.stop(0); }
     }
 
+    @Test void knowledgeSearchReturnsTrimmedExcerptsFromTheKnowledgeBase() throws Exception {
+        var knowledge = mock(KnowledgeService.class);
+        org.mockito.Mockito.when(knowledge.search("đổi trả")).thenReturn(List.of(
+                new threet.coffee.chatbot.knowledge.KnowledgeDtos.SearchResult(1L, "Chính sách", "policy.pdf", 0, "x".repeat(2000), 0.9)));
+        var tools = new AdminTools("http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1", knowledge);
+        var result = tools.execute("search_knowledge", AdminTools.JSON.readTree("{\"q\":\"đổi trả\"}"), "Bearer abc");
+        assertThat(result.path("results").get(0).path("title").asText()).isEqualTo("Chính sách");
+        assertThat(result.path("results").get(0).path("text").asText()).hasSize(700);
+        assertThat(tools.execute("search_knowledge", AdminTools.JSON.createObjectNode(), "Bearer abc").has("error")).isTrue();
+    }
+
     @Test void downstreamForbiddenAndMissingTokenBecomeErrorsNotExceptions() throws Exception {
         var server = server();
         server.createContext("/api/users", exchange -> reply(exchange, 403, "{}"));
@@ -106,6 +117,38 @@ class AdminChatTest {
             assertThat(catalogAuth).containsExactly("Bearer admin-token");
             assertThat(bodies.getFirst()).contains("functionDeclarations").contains("list_orders");
             assertThat(bodies.get(1)).contains("functionResponse").contains("ca-phe");
+        } finally { gemini.stop(0); catalog.stop(0); }
+    }
+
+    @Test void productCardsOnlyShowOrderableProductsTheModelActuallySearchedFor() throws Exception {
+        var catalog = server();
+        catalog.createContext("/api/products/admin", exchange -> reply(exchange, 200, "{\"totalElements\":2,\"content\":["
+                + "{\"id\":1,\"name\":\"Latte\",\"categoryName\":\"Cà phê\",\"price\":45000,\"available\":true,"
+                + "\"imageUrl\":\"/uploads/latte.jpg\",\"description\":\"Béo nhẹ\"},"
+                + "{\"id\":2,\"name\":\"Mocha\",\"categoryName\":\"Cà phê\",\"price\":50000,\"available\":false}]}"));
+        catalog.start();
+        var gemini = server();
+        var rounds = new java.util.concurrent.atomic.AtomicInteger();
+        gemini.createContext("/models/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            int round = rounds.incrementAndGet();
+            if (round == 1) reply(exchange, 200, "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":"
+                    + "[{\"functionCall\":{\"name\":\"search_products\",\"args\":{\"q\":\"latte\"}}}]}}]}");
+            else if (round == 2) reply(exchange, 200, "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":"
+                    + "[{\"functionCall\":{\"name\":\"show_products\",\"args\":{\"productIds\":[1,2,999]}}}]}}]}");
+            else reply(exchange, 200, "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Bạn thử Latte nhé.\"}]}}]}");
+        });
+        gemini.start();
+        try {
+            var client = new GeminiAdminChatClient("key", "gemini-3.5-flash-lite", url(gemini), tools(url(catalog)));
+            var result = client.generate("Gợi ý món béo nhẹ", List.of(), "Bearer admin-token");
+            assertThat(result.answer()).contains("Latte");
+            assertThat(result.products()).hasSize(1);
+            var card = result.products().getFirst();
+            assertThat(card.id()).isEqualTo(1);
+            assertThat(card.price()).isEqualTo(45000);
+            assertThat(card.imageUrl()).isEqualTo("/uploads/latte.jpg");
+            assertThat(card.description()).isEqualTo("Béo nhẹ");
         } finally { gemini.stop(0); catalog.stop(0); }
     }
 

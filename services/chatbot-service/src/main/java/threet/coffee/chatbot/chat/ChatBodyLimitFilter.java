@@ -16,7 +16,7 @@ public class ChatBodyLimitFilter extends OncePerRequestFilter {
     private static final int MAX_BYTES=64*1024;
 
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equals(request.getMethod()) || !("/api/chat/messages".equals(request.getRequestURI()) || "/api/admin/chat/messages".equals(request.getRequestURI()));
+        return !"POST".equals(request.getMethod()) || !"/api/chat/messages".equals(request.getRequestURI());
     }
 
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)

@@ -15,6 +15,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import threet.coffee.chatbot.chat.ChatCatalogClient;
+import threet.coffee.chatbot.knowledge.KnowledgeService;
+import threet.coffee.chatbot.rag.ChatGenerationGateway;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -25,6 +28,9 @@ class AdminChatHttpTest {
     private static final KeyPair KEYS = keys();
     @LocalServerPort int port;
     @MockitoBean GeminiAdminChatClient client;
+    @MockitoBean KnowledgeService knowledge;
+    @MockitoBean ChatCatalogClient catalog;
+    @MockitoBean ChatGenerationGateway customerGeneration;
     private final HttpClient http = HttpClient.newHttpClient();
 
     // A static key keeps the test independent of any identity service being reachable.
@@ -40,29 +46,39 @@ class AdminChatHttpTest {
         return Jwts.builder().subject("7").claim("name", "Test").claim("email", "t@example.com").claim("roles", List.of(role))
                 .expiration(new Date(System.currentTimeMillis() + 3_600_000)).signWith(KEYS.getPrivate()).compact();
     }
-    private int post(String authorization) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin/chat/messages"))
+    private HttpResponse<String> post(String path, String authorization) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"Đơn hôm nay?\",\"history\":[]}"));
         if (authorization != null) request.header("Authorization", authorization);
-        return http.send(request.build(), HttpResponse.BodyHandlers.ofString()).statusCode();
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    @Test void onlyAdminsReachTheModel() throws Exception {
-        assertThat(post(null)).isEqualTo(401);
-        assertThat(post("Bearer not-a-real-token")).isEqualTo(401);
-        assertThat(post("Bearer " + token("USER"))).isEqualTo(403);
+    @Test void adminTokenOnTheSharedChatEndpointReachesTheToolAssistant() throws Exception {
+        String admin = "Bearer " + token("ADMIN");
+        when(client.generate(anyString(), anyList(), eq(admin))).thenReturn(new GeminiAdminChatClient.Result("Có 2 đơn.", List.of("list_orders"), List.of()));
+        var response = post("/api/chat/messages", admin);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("Có 2 đơn.");
+        verify(client).generate(eq("Đơn hôm nay?"), anyList(), eq(admin));
+        verifyNoInteractions(customerGeneration);
+    }
+
+    @Test void guestsAndCustomersNeverReachTheAdminTools() throws Exception {
+        when(knowledge.search(anyString())).thenReturn(List.of());
+        when(catalog.products(anyString())).thenReturn(List.of());
+        when(customerGeneration.generate(anyString(), anyList(), anyList(), anyList()))
+                .thenReturn(new ChatGenerationGateway.Reply("Chào bạn!", List.of(), List.of()));
+        for (String authorization : new String[]{null, "Bearer " + token("USER"), "Bearer " + token("CUSTOMER"), "Bearer not-a-real-token"}) {
+            var response = post("/api/chat/messages", authorization);
+            assertThat(response.statusCode()).as(String.valueOf(authorization)).isEqualTo(200);
+            assertThat(response.body()).contains("Chào bạn!");
+        }
         verifyNoInteractions(client);
     }
 
-    @Test void adminTokenIsForwardedToTheToolsAndAnswered() throws Exception {
-        String admin = "Bearer " + token("ADMIN");
-        when(client.generate(anyString(), anyList(), eq(admin))).thenReturn(new GeminiAdminChatClient.Result("Có 2 đơn.", List.of("list_orders")));
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin/chat/messages"))
-                .header("Content-Type", "application/json").header("Authorization", admin)
-                .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"Đơn hôm nay?\",\"history\":[]}")).build();
-        var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).contains("Có 2 đơn.").contains("list_orders");
+    @Test void theSeparateAdminChatEndpointIsGone() throws Exception {
+        assertThat(post("/api/admin/chat/messages", "Bearer " + token("ADMIN")).statusCode()).isIn(403, 404);
+        verifyNoInteractions(client);
     }
 }
