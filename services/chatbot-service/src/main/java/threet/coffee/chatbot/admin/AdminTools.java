@@ -24,6 +24,7 @@ public class AdminTools {
     static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_RESULT_CHARS = 12_000;
     private static final int PAGE_SIZE = 20;
+    private static final java.time.ZoneId SHOP_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final String orders, identity, payments, catalog;
     private final KnowledgeService knowledge;
@@ -49,7 +50,9 @@ public class AdminTools {
                                 "search", str("Mã đơn, tên khách hoặc số điện thoại"), "page", integer("Trang, bắt đầu từ 0")), List.of()),
                 tool("get_revenue", "Doanh thu của quán trong khoảng ngày (đơn đã thanh toán và không bị hủy), kèm số đơn đã thanh toán và tổng số đơn. "
                                 + "Luôn dùng công cụ này cho câu hỏi về doanh thu, không tự cộng từ danh sách đơn.",
-                        props("from", str("Từ ngày, định dạng yyyy-MM-dd. Bỏ trống: hôm nay"),
+                        props("period", str("Mốc thời gian quen thuộc: today, yesterday, this_week (từ thứ Hai), last_7_days, this_month, last_month. "
+                                        + "Ưu tiên dùng khi có thể; nếu có thì bỏ qua from và to"),
+                                "from", str("Từ ngày, định dạng yyyy-MM-dd. Bỏ trống: hôm nay"),
                                 "to", str("Đến ngày (gồm cả ngày này), yyyy-MM-dd. Bỏ trống: bằng từ ngày, hoặc hôm nay nếu có từ ngày")), List.of()),
                 tool("get_order", "Xem chi tiết một đơn hàng (món, địa chỉ giao, thanh toán). Cần orderId hoặc orderCode.",
                         props("orderId", integer("ID đơn"), "orderCode", str("Mã đơn, ví dụ ORD-20261223-ABC")), List.of()),
@@ -122,11 +125,34 @@ public class AdminTools {
     }
 
     private ObjectNode revenue(JsonNode args, Map<String, String> auth) {
-        JsonNode body = call("Order", orders + "/api/orders/admin/revenue?" + date("from", args) + date("to", args), auth);
+        String period = text(args, "period");
+        String range = period.isBlank() ? date("from", args) + date("to", args) : periodQuery(period);
+        JsonNode body = call("Order", orders + "/api/orders/admin/revenue?" + range, auth);
         ObjectNode out = JSON.createObjectNode();
         copy(body, out, "from", "to", "timezone", "revenue", "paidOrders", "totalOrders");
         out.put("definition", "Doanh thu = tổng tiền các đơn đã thanh toán (PAID) và không bị hủy; totalOrders gồm mọi đơn tạo trong khoảng ngày.");
         return out;
+    }
+
+    private static String periodQuery(String period) {
+        var range = periodRange(period, java.time.LocalDate.now(SHOP_ZONE));
+        return "from=" + range[0] + "&to=" + range[1] + "&";
+    }
+
+    /** Inclusive [from, to] for a named period, so the model never has to do calendar arithmetic. */
+    static java.time.LocalDate[] periodRange(String period, java.time.LocalDate today) {
+        return switch (period) {
+            case "today" -> new java.time.LocalDate[]{today, today};
+            case "yesterday" -> new java.time.LocalDate[]{today.minusDays(1), today.minusDays(1)};
+            case "this_week" -> new java.time.LocalDate[]{today.with(java.time.DayOfWeek.MONDAY), today};
+            case "last_7_days" -> new java.time.LocalDate[]{today.minusDays(6), today};
+            case "this_month" -> new java.time.LocalDate[]{today.withDayOfMonth(1), today};
+            case "last_month" -> {
+                var first = today.withDayOfMonth(1).minusMonths(1);
+                yield new java.time.LocalDate[]{first, first.withDayOfMonth(first.lengthOfMonth())};
+            }
+            default -> throw new IllegalArgumentException("period phải là today, yesterday, this_week, last_7_days, this_month hoặc last_month.");
+        };
     }
 
     private ObjectNode getOrder(JsonNode args, Map<String, String> auth) {
