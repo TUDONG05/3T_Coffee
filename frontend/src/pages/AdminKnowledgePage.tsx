@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { Notice, getError } from '../components/ui'
 import { ApiError } from '../services/api'
 import type { ChatReply } from '../services/chatConversation'
-import { formatChatAnswer } from '../services/chatFormatting'
+import { formatChatAnswer, splitBold } from '../services/chatFormatting'
 import { prepareKnowledgeFiles, uploadKnowledgeFiles } from '../services/knowledgeUpload'
 import type { KnowledgeUploadEntry } from '../services/knowledgeUpload'
 import './knowledge.css'
@@ -252,7 +252,7 @@ export default function AdminKnowledgePage() {
       {retrievalError && <Notice>{retrievalError}</Notice>}
       {reply && <div aria-live="polite">
         <h2 className="knowledge-subheading">Câu trả lời chatbot</h2>
-        <div className="knowledge-chat-answer">{formatChatAnswer(reply.answer)}</div>
+        <div className="knowledge-chat-answer">{splitBold(formatChatAnswer(reply.answer)).map((part, index) => part.bold ? <strong key={index}>{part.text}</strong> : <span key={index}>{part.text}</span>)}</div>
         {reply.warnings?.map((warning, index) => <Alert key={index} type="warning" showIcon title={warning}/>)}
         <h2 className="knowledge-subheading">Chunk tài liệu được sử dụng ({reply.sources.length})</h2>
         {reply.sources.length ? <div className="knowledge-results">{reply.sources.map((source, index) => <article key={`${source.documentId}-${source.chunkIndex}-${index}`}>

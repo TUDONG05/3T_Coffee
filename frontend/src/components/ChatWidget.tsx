@@ -6,7 +6,7 @@ import { Link } from './navigation'
 import CheckoutModal from './CheckoutModal'
 import VietQRModal from './VietQRModal'
 import { createChatConversation } from '../services/chatConversation'
-import { formatChatAnswer } from '../services/chatFormatting'
+import { formatChatAnswer, splitBold } from '../services/chatFormatting'
 import { orderDetailPath } from '../services/orderNavigation'
 import type { ChatProduct, ChatReply, ChatState } from '../services/chatConversation'
 import type { CartItem, Order } from '../types'
@@ -120,7 +120,9 @@ export default function ChatWidget() {
         {!state.messages.length && <div className="coffee-chat-suggestions">{(isAdmin ? [...adminSuggestions, suggestions[0]] : suggestions).map(suggestion => <button key={suggestion} type="button" onClick={() => send(suggestion)}>{suggestion}<span aria-hidden="true">↗</span></button>)}</div>}
         {state.messages.map(message => <article key={message.id} className={`coffee-chat-message coffee-chat-message-${message.role}`} aria-label={message.role === 'user' ? 'Bạn' : 'Trợ lý 3T Coffee'}>
           {message.role === 'assistant' ? <ChatAvatar/> : <span className="coffee-chat-message-label">Bạn</span>}
-          <div className="coffee-chat-message-text">{message.role === 'assistant' ? formatChatAnswer(message.content) : message.content}</div>
+          <div className="coffee-chat-message-text">{message.role === 'assistant'
+            ? splitBold(formatChatAnswer(message.content)).map((part, index) => part.bold ? <strong key={index}>{part.text}</strong> : <span key={index}>{part.text}</span>)
+            : message.content}</div>
           {message.reply?.products?.filter(product => Number.isSafeInteger(product.id) && product.id > 0 && Number.isFinite(product.price) && product.price >= 0).slice(0, 3).map(product => <div className="coffee-chat-product" key={product.id}>
             <Link className="coffee-chat-product-link" href={`/products/${product.id}`}>
               {safeImage(product.imageUrl) ? <img src={safeImage(product.imageUrl)!} alt="" width={46} height={46} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }}/>

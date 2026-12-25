@@ -14,3 +14,19 @@ export function formatChatAnswer(text: string): string {
   const lines = items.map(item => `• ${item[1].trim().replace(/^và\s+/i, '')} — ${item[2].trim()}`)
   return [prefix, lines.join('\n'), suffix === '.' ? '' : suffix].filter(Boolean).join('\n\n')
 }
+
+export interface ChatSegment { text: string; bold: boolean }
+
+/** Turn **bold** markers into segments so the widget can render real bold text without showing the asterisks. */
+export function splitBold(text: string): ChatSegment[] {
+  const segments: ChatSegment[] = []
+  let last = 0
+  for (const match of text.matchAll(/\*\*([^*\n]+?)\*\*/g)) {
+    if (match.index! > last) segments.push({ text: text.slice(last, match.index), bold: false })
+    segments.push({ text: match[1], bold: true })
+    last = match.index! + match[0].length
+  }
+  if (last < text.length) segments.push({ text: text.slice(last), bold: false })
+  // Any marker left over is unbalanced; drop it rather than show stray asterisks.
+  return segments.map(segment => segment.bold ? segment : { ...segment, text: segment.text.replace(/\*\*/g, '') })
+}

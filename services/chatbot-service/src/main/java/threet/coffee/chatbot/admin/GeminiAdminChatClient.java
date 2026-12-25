@@ -120,6 +120,13 @@ public class GeminiAdminChatClient {
                 : AdminTools.JSON.createObjectNode().put("shown", shown.size());
     }
 
+    /** The model has no clock; without this it guesses the month for "tháng này". */
+    private static String today() {
+        var date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        return "\nHôm nay là " + date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE dd/MM/yyyy", java.util.Locale.forLanguageTag("vi")))
+                + " (" + date + "), múi giờ Asia/Ho_Chi_Minh. Hỏi theo mốc thời gian thì đổi theo ngày này.";
+    }
+
     private JsonNode call(List<Object> contents) {
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("temperature", 0.2);
@@ -127,7 +134,7 @@ public class GeminiAdminChatClient {
         if (model.equals("gemini-2.5-flash")) config.put("thinkingConfig", Map.of("thinkingBudget", 0));
         else if (model.startsWith("gemini-3")) config.put("thinkingConfig", Map.of("thinkingLevel", "LOW"));
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", INSTRUCTIONS))));
+        body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", INSTRUCTIONS + today()))));
         body.put("contents", contents);
         body.put("tools", List.of(Map.of("functionDeclarations", tools.declarations())));
         body.put("generationConfig", config);

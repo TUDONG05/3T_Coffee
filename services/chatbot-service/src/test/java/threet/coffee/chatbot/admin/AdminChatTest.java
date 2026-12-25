@@ -68,6 +68,34 @@ class AdminChatTest {
         } finally { server.stop(0); }
     }
 
+    @Test void namedPeriodsAreResolvedFromTheShopCalendarNotByTheModel() {
+        var today = java.time.LocalDate.of(2026, 12, 25);
+        assertThat(AdminTools.periodRange("today", today)).containsExactly(today, today);
+        assertThat(AdminTools.periodRange("yesterday", today)).containsExactly(today.minusDays(1), today.minusDays(1));
+        assertThat(AdminTools.periodRange("this_week", today)).containsExactly(java.time.LocalDate.of(2026, 12, 21), today);
+        assertThat(AdminTools.periodRange("last_7_days", today)).containsExactly(java.time.LocalDate.of(2026, 12, 19), today);
+        assertThat(AdminTools.periodRange("this_month", today)).containsExactly(java.time.LocalDate.of(2026, 12, 1), today);
+        assertThat(AdminTools.periodRange("last_month", today)).containsExactly(java.time.LocalDate.of(2026, 11, 1), java.time.LocalDate.of(2026, 11, 30));
+        assertThat(AdminTools.periodRange("last_month", java.time.LocalDate.of(2026, 1, 15)))
+                .containsExactly(java.time.LocalDate.of(2025, 12, 1), java.time.LocalDate.of(2025, 12, 31));
+        assertThatThrownBy(() -> AdminTools.periodRange("forever", today)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void revenueByPeriodAsksTheOrderServiceForThatRange() throws Exception {
+        var server = server();
+        var seen = new ArrayList<String>();
+        server.createContext("/api/orders/admin/revenue", exchange -> {
+            seen.add(exchange.getRequestURI().getRawQuery());
+            reply(exchange, 200, "{\"revenue\":1,\"paidOrders\":1,\"totalOrders\":1}");
+        });
+        server.start();
+        try {
+            tools(url(server)).execute("get_revenue", AdminTools.JSON.readTree("{\"period\":\"this_month\",\"from\":\"2001-01-01\"}"), "Bearer abc");
+            var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+            assertThat(seen.getFirst()).contains("from=" + today.withDayOfMonth(1)).contains("to=" + today).doesNotContain("2001");
+        } finally { server.stop(0); }
+    }
+
     @Test void knowledgeSearchReturnsTrimmedExcerptsFromTheKnowledgeBase() throws Exception {
         var knowledge = mock(KnowledgeService.class);
         org.mockito.Mockito.when(knowledge.search("đổi trả")).thenReturn(List.of(
@@ -115,7 +143,7 @@ class AdminChatTest {
             assertThat(result.answer()).contains("Cà phê");
             assertThat(result.tools()).containsExactly("list_categories");
             assertThat(catalogAuth).containsExactly("Bearer admin-token");
-            assertThat(bodies.getFirst()).contains("functionDeclarations").contains("list_orders");
+            assertThat(bodies.getFirst()).contains("functionDeclarations").contains("list_orders").contains("Hôm nay là").contains(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString());
             assertThat(bodies.get(1)).contains("functionResponse").contains("ca-phe");
         } finally { gemini.stop(0); catalog.stop(0); }
     }
