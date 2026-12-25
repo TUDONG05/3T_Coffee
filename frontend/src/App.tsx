@@ -212,6 +212,7 @@ function Application() {
   const path = route.split('?')[0].replace(/\/$/, '') || '/'
   const detailOrderId = orderDetailId(path)
   const { session, logout, getGeneration } = useAuth()
+  const isAdmin = !!session?.user.roles.includes('ADMIN')
   const { items, isCartOpen, setIsCartOpen } = useCart()
   const productCount = new Set(items.map(item => item.productId)).size
   const [loggingOut, setLoggingOut] = useState(false)
@@ -417,8 +418,8 @@ function Application() {
         <span>© {new Date().getFullYear()} 3T Coffee — Cà phê rang xay mỗi ngày</span>
       </footer>
       {path !== '/admin' && !path.startsWith('/admin/')
-        ? <ChatWidget key={`${session?.user.id ?? 'guest'}-${getGeneration()}`} />
-        : session?.user.roles.includes('ADMIN') && <ChatWidget admin key={`admin-${session.user.id}-${getGeneration()}`} />}
+        ? <ChatWidget key={`${session?.user.id ?? 'guest'}-${getGeneration()}`} admin={isAdmin} switchable={isAdmin} />
+        : session && isAdmin && <ChatWidget admin key={`admin-${session.user.id}-${getGeneration()}`} />}
     </div>
   )
 }

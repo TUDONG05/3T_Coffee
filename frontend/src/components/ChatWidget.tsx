@@ -21,9 +21,11 @@ function ChatAvatar() {
   return <img className="coffee-chat-avatar" src="/images/logo.png" alt="" width={24} height={24}/>
 }
 
-export default function ChatWidget({ admin = false }: { admin?: boolean }) {
+/** `admin` starts the widget as the admin assistant; `switchable` lets an administrator flip to the customer assistant and back. */
+export default function ChatWidget({ admin = false, switchable = false }: { admin?: boolean; switchable?: boolean }) {
   const { api, getGeneration, session } = useAuth()
   const { items, addToCart, loading: cartLoading, pending: cartPending, error: cartError } = useCart()
+  const [asAdmin, setAsAdmin] = useState(admin)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [state, setState] = useState<ChatState>({ messages: [], pending: false, error: '', failedId: null })
@@ -46,13 +48,13 @@ export default function ChatWidget({ admin = false }: { admin?: boolean }) {
   useEffect(() => {
     const ownerGeneration = getGeneration()
     const current = createChatConversation(async body => {
-      const response = await api.request<ChatReply>(admin ? '/admin/chat/messages' : '/chat/messages', { method: 'POST', auth: admin, body })
+      const response = await api.request<ChatReply>(asAdmin ? '/admin/chat/messages' : '/chat/messages', { method: 'POST', auth: asAdmin, body })
       if (getGeneration() !== ownerGeneration) throw new Error('Phiên đăng nhập đã thay đổi. Hãy bắt đầu hội thoại mới.')
       return response
     }, setState)
     conversation.current = current
     return () => { current.dispose(); if (conversation.current === current) conversation.current = null }
-  }, [api, getGeneration, admin])
+  }, [api, getGeneration, asAdmin])
   useEffect(() => {
     if (!open) return
     if (checkoutItems) checkoutHeading.current?.focus()
@@ -66,6 +68,11 @@ export default function ChatWidget({ admin = false }: { admin?: boolean }) {
   function send(value = draft) {
     if (!value.trim() || state.pending) return
     setDraft(''); void conversation.current?.submit(value)
+  }
+  function switchMode(next: boolean) {
+    if (next === asAdmin) return
+    setAsAdmin(next); setDraft(''); setCartNotice('')
+    setState({ messages: [], pending: false, error: '', failedId: null })
   }
   function newConversation() {
     conversation.current?.reset(); setDraft(''); setCartNotice(''); input.current?.focus()
@@ -99,12 +106,16 @@ export default function ChatWidget({ admin = false }: { admin?: boolean }) {
     }}>
       <header className="coffee-chat-header">
         <span className="coffee-chat-brand" aria-hidden="true"><CommentOutlined/></span>
-        <div><h2 id="coffee-chat-title">{admin ? 'Trợ lý quản trị' : '3T Coffee'}</h2><p>{checkoutItems ? 'Đặt hàng' : admin ? 'Tra cứu đơn hàng, món, người dùng' : 'Tư vấn món & giải đáp cùng AI'}</p></div>
+        <div><h2 id="coffee-chat-title">{asAdmin ? 'Trợ lý quản trị' : '3T Coffee'}</h2><p>{checkoutItems ? 'Đặt hàng' : asAdmin ? 'Tra cứu đơn hàng, món, người dùng' : 'Tư vấn món & giải đáp cùng AI'}</p></div>
         {!checkoutItems && <>
           <button type="button" className="coffee-chat-icon-button" onClick={newConversation} title="Hội thoại mới" aria-label="Bắt đầu hội thoại mới"><PlusOutlined/></button>
           <button type="button" className="coffee-chat-icon-button" onClick={close} title="Đóng hội thoại" aria-label="Đóng hội thoại"><CloseOutlined/></button>
         </>}
       </header>
+      {switchable && !checkoutItems && <div className="coffee-chat-modes" role="group" aria-label="Chọn trợ lý">
+        <button type="button" aria-pressed={asAdmin} onClick={() => switchMode(true)}>Quản trị</button>
+        <button type="button" aria-pressed={!asAdmin} onClick={() => switchMode(false)}>Khách hàng</button>
+      </div>}
       {checkoutItems ? <section className="coffee-chat-checkout" aria-labelledby="coffee-chat-checkout-title">
         <h3 id="coffee-chat-checkout-title" ref={checkoutHeading} tabIndex={-1}>Xác nhận thông tin đặt hàng</h3>
         <CheckoutModal inline open items={checkoutItems} onClose={() => setCheckoutItems(null)} onOrderSuccess={orderSuccess}/>
@@ -112,9 +123,9 @@ export default function ChatWidget({ admin = false }: { admin?: boolean }) {
       <div ref={transcript} className="coffee-chat-transcript" role="log" aria-label="Nội dung hội thoại" aria-live="polite" aria-relevant="additions text" aria-busy={state.pending} tabIndex={0}>
         <article className="coffee-chat-greeting" aria-label="Trợ lý 3T Coffee">
           <ChatAvatar/>
-          <p>{admin ? 'Xin chào! Bạn muốn tra cứu gì trong cửa hàng?' : 'Xin chào! 3T Coffee có thể giúp gì cho bạn?'}</p>
+          <p>{asAdmin ? 'Xin chào! Bạn muốn tra cứu gì trong cửa hàng?' : 'Xin chào! 3T Coffee có thể giúp gì cho bạn?'}</p>
         </article>
-        {!state.messages.length && <div className="coffee-chat-suggestions">{(admin ? adminSuggestions : suggestions).map(suggestion => <button key={suggestion} type="button" onClick={() => send(suggestion)}>{suggestion}<span aria-hidden="true">↗</span></button>)}</div>}
+        {!state.messages.length && <div className="coffee-chat-suggestions">{(asAdmin ? adminSuggestions : suggestions).map(suggestion => <button key={suggestion} type="button" onClick={() => send(suggestion)}>{suggestion}<span aria-hidden="true">↗</span></button>)}</div>}
         {state.messages.map(message => <article key={message.id} className={`coffee-chat-message coffee-chat-message-${message.role}`} aria-label={message.role === 'user' ? 'Bạn' : 'Trợ lý 3T Coffee'}>
           {message.role === 'assistant' ? <ChatAvatar/> : <span className="coffee-chat-message-label">Bạn</span>}
           <div className="coffee-chat-message-text">{message.role === 'assistant' ? formatChatAnswer(message.content) : message.content}</div>
@@ -134,7 +145,7 @@ export default function ChatWidget({ admin = false }: { admin?: boolean }) {
         {state.pending && <div className="coffee-chat-thinking" role="status"><span aria-hidden="true"><i/><i/><i/></span>Đang tìm câu trả lời…</div>}
         {state.error && <div className="coffee-chat-error" role="alert"><p>{state.error}</p><button type="button" onClick={() => void conversation.current?.retry()}>Thử gửi lại</button></div>}
       </div>
-      {!admin && session && (cartQuantity > 0 || cartNotice || cartError || createdOrder) && <div className="coffee-chat-cart">
+      {!asAdmin && session && (cartQuantity > 0 || cartNotice || cartError || createdOrder) && <div className="coffee-chat-cart">
         {cartNotice && <p role="status">{cartNotice}</p>}
         {cartError && <p className="coffee-chat-cart-error" role="alert">{cartError}</p>}
         {createdOrder && <div className="coffee-chat-order">
@@ -150,7 +161,7 @@ export default function ChatWidget({ admin = false }: { admin?: boolean }) {
       <form className="coffee-chat-composer" onSubmit={event => { event.preventDefault(); send() }}>
         <label className="sr-only" htmlFor="coffee-chat-input">Nhập câu hỏi cho trợ lý 3T Coffee</label>
         <div className="coffee-chat-input-row">
-          <textarea ref={input} id="coffee-chat-input" name="chat-message" autoComplete="off" rows={2} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} placeholder={admin ? 'Hỏi về đơn hàng, món, người dùng…' : 'Bạn muốn tìm món gì…'} disabled={state.pending}
+          <textarea ref={input} id="coffee-chat-input" name="chat-message" autoComplete="off" rows={2} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} placeholder={asAdmin ? 'Hỏi về đơn hàng, món, người dùng…' : 'Bạn muốn tìm món gì…'} disabled={state.pending}
             onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !composing.current && !event.nativeEvent.isComposing) { event.preventDefault(); send() } }}/>
           <button type="submit" className="coffee-chat-send" aria-label="Gửi tin nhắn" disabled={state.pending || !draft.trim()}><SendOutlined/></button>
