@@ -62,7 +62,7 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
           ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tudong@coffee.tudv.tech \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=4 lmt005@coffee.tudv.tech \
               < "$RUNNER_TEMP/release-artifact/coffee-release.tar.gz"
       - name: Verify public HTTPS
         if: steps.verify.outputs.superseded != 'true'
