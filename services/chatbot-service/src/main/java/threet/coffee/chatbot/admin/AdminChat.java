@@ -36,7 +36,7 @@ public class AdminChat {
         }
         try (var ignored = guard.acquire("admin-" + admin.id())) {
             var result = client.generate(request.message(), turns, http.getHeader(HttpHeaders.AUTHORIZATION));
-            return new ChatDtos.Response(result.answer(), List.of(), List.of(), List.of());
+            return new ChatDtos.Response(result.answer(), List.of(), result.products(), List.of());
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage());
         }

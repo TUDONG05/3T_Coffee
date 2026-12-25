@@ -56,7 +56,7 @@ class AdminChatHttpTest {
 
     @Test void adminTokenOnTheSharedChatEndpointReachesTheToolAssistant() throws Exception {
         String admin = "Bearer " + token("ADMIN");
-        when(client.generate(anyString(), anyList(), eq(admin))).thenReturn(new GeminiAdminChatClient.Result("Có 2 đơn.", List.of("list_orders")));
+        when(client.generate(anyString(), anyList(), eq(admin))).thenReturn(new GeminiAdminChatClient.Result("Có 2 đơn.", List.of("list_orders"), List.of()));
         var response = post("/api/chat/messages", admin);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("Có 2 đơn.");

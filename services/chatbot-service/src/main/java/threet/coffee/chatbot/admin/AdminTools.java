@@ -59,6 +59,10 @@ public class AdminTools {
                         props("q", str("Từ khóa tên món"), "category", str("Slug danh mục"),
                                 "available", Map.of("type", "BOOLEAN", "description", "true: còn hàng, false: hết hàng"),
                                 "page", integer("Trang, bắt đầu từ 0")), List.of()),
+                tool("show_products", "Hiển thị thẻ sản phẩm kèm nút thêm vào giỏ cho người dùng. Dùng sau search_products khi giới thiệu hoặc gợi ý món; "
+                                + "chỉ truyền tối đa 3 id món còn hàng lấy từ kết quả search_products.",
+                        props("productIds", Map.of("type", "ARRAY", "items", Map.of("type", "INTEGER"), "description", "Danh sách id món cần hiển thị")),
+                        List.of("productIds")),
                 tool("list_categories", "Liệt kê danh mục và số sản phẩm mỗi danh mục.", Map.of(), List.of()),
                 tool("list_users", "Tìm tài khoản người dùng theo email/tên, vai trò hoặc trạng thái.",
                         props("q", str("Email hoặc tên"), "role", str("USER hoặc ADMIN"), "status", str("Trạng thái tài khoản"),
@@ -162,7 +166,10 @@ public class AdminTools {
         ArrayNode rows = out.putArray("products");
         for (JsonNode p : body.path("content")) {
             ObjectNode row = rows.addObject();
-            copy(p, row, "id", "name", "categoryName", "price", "available");
+            copy(p, row, "id", "name", "categoryName", "price", "available", "description");
+            // Long image URLs would be cut mid-way by copy(); a card without an image is better than a broken one.
+            String image = p.path("imageUrl").asText("");
+            if (!image.isBlank() && image.length() <= 300) row.put("imageUrl", image);
         }
         return out;
     }
